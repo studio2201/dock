@@ -3,6 +3,7 @@
 
 import Gio from 'gi://Gio';
 import St from 'gi://St';
+import { ExtensionState } from 'resource:///org/gnome/shell/misc/extensionUtils.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import { ExtensionSettings } from '../ui/settings/gsettings.js';
 import { DockContainer } from './dock_container.js';
@@ -23,8 +24,11 @@ export class DockManager {
         this._ext_mgr_sig = 0;
         this._overview_dash_hidden = false;
         this._current_style = null;
+        this._current_theme = null;
+        this._loading_theme = false;
 
         this.load_theme();
+        this._bind_theme_reload();
         this._hide_overview_dash();
         this._bind_settings();
         this._bind_monitors();
@@ -32,26 +36,37 @@ export class DockManager {
     }
 
     load_theme() {
-        this.unload_theme();
+        if (this._loading_theme) return;
+        this._loading_theme = true;
         try {
+            this.unload_theme();
             const file = Gio.File.new_for_path(`${this.extension.path}/ui/stylesheet.css`);
             const theme = St.ThemeContext.get_for_stage(global.stage).get_theme();
             if (theme) {
                 theme.load_stylesheet(file);
                 this._current_style = file;
+                this._current_theme = theme;
             }
         } catch (err) {
             console.error(err);
+        } finally {
+            this._loading_theme = false;
         }
+    }
+
+    _bind_theme_reload() {
+        const ctx = St.ThemeContext.get_for_stage(global.stage);
+        this._signals.push([ctx, ctx.connect('changed', () => this.load_theme())]);
     }
 
     unload_theme() {
         if (!this._current_style) return;
         try {
-            const theme = St.ThemeContext.get_for_stage(global.stage).get_theme();
-            if (theme) theme.unload_stylesheet(this._current_style);
+            const theme = this._current_theme ?? St.ThemeContext.get_for_stage(global.stage).get_theme();
+            theme?.unload_stylesheet(this._current_style);
         } catch (_e) { /* ignore */ }
         this._current_style = null;
+        this._current_theme = null;
     }
 
     has_conflicting_dock_active() {
@@ -59,7 +74,7 @@ export class DockManager {
         if (!mgr || typeof mgr.lookup !== 'function') return false;
         for (const uuid of CONFLICTING_DOCK_UUIDS) {
             const info = mgr.lookup(uuid);
-            if (info && info.state === 1) return true;
+            if (info && info.state === ExtensionState.ACTIVE) return true;
         }
         return false;
     }
@@ -127,8 +142,14 @@ export class DockManager {
         if (this.settings.int) {
             this._signals.push([
                 this.settings.int,
-                this.settings.int.connect('changed', () => this.refresh_all()),
+                this.settings.int.connect('changed::gtk-theme', () => this.refresh_all()),
             ]);
+            if (this.settings.int.settings_schema?.has_key('color-scheme')) {
+                this._signals.push([
+                    this.settings.int,
+                    this.settings.int.connect('changed::color-scheme', () => this.refresh_all()),
+                ]);
+            }
         }
     }
 

@@ -64,26 +64,33 @@ function build_color_rows(settings) {
     });
     const rgba = new Gdk.RGBA();
     if (!rgba.parse(settings.border_color_rgba())) rgba.parse('rgb(255,0,0)');
-    const color_btn = new Gtk.ColorButton({ rgba, use_alpha: true, valign: Gtk.Align.CENTER });
-    color_btn.connect('color-set', () => settings.set_border_color_rgba(color_btn.get_rgba().to_string()));
+    const color_btn = new Gtk.ColorDialogButton({
+        dialog: new Gtk.ColorDialog({ with_alpha: true }), rgba, valign: Gtk.Align.CENTER,
+    });
     color_row.add_suffix(color_btn);
     color_row.activatable_widget = color_btn;
 
     const preset_labels = [...BORDER_PRESETS.map(([label]) => label), 'Custom Color'];
     const init_idx = match_preset(settings.border_color_rgba());
+    let on_pick = null;
+    color_btn.connect('notify::rgba', () => {
+        const picked = color_btn.get_rgba();
+        if (picked) settings.set_border_color_rgba(picked.to_string());
+        on_pick?.();
+    });
     const [preset_row, preset_combo] = make_combo_row(
         'Quick Color Presets', 'One-click color presets matching Kelp active window borders',
         preset_labels, init_idx >= 0 ? init_idx : BORDER_PRESETS.length,
         (idx) => {
             if (idx >= 0 && idx < BORDER_PRESETS.length) {
-                const css_color = BORDER_PRESETS[idx][1];
+                const css_color = BORDER_PRESETS[idx][1], next_rgba = new Gdk.RGBA();
                 settings.set_border_color_rgba(css_color);
-                const next_rgba = new Gdk.RGBA();
                 if (next_rgba.parse(css_color)) color_btn.set_rgba(next_rgba);
+                on_pick?.();
             }
         },
     );
-    return { rows: [color_row, preset_row], widgets: { color_btn, preset_combo } };
+    return { rows: [color_row, preset_row], widgets: { color_btn, preset_combo }, set_pick: (fn) => { on_pick = fn; } };
 }
 
 function build_style_group(settings) {
@@ -102,9 +109,10 @@ function build_style_group(settings) {
     const colors = build_color_rows(settings);
     const sync_row = new Adw.ActionRow({
         title: 'Sync Color Across Suite',
-        subtitle: 'Apply this accent border color to all installed Studio 2201 extensions (Coral, Kelp, Reef, Seabed)',
+        subtitle: 'Apply this accent border color to all installed Studio 2201 extensions (Coral, Kelp, Reef, Seabed, Shoal)',
     });
     const sync_btn = new Gtk.Button({ label: 'Sync Suite Color', valign: Gtk.Align.CENTER, css_classes: ['pill'] });
+    colors.set_pick(() => sync_btn.set_label('Sync Suite Color'));
     sync_btn.connect('clicked', () => {
         const count = sync_color_across_suite(settings.border_color_rgba());
         sync_btn.set_label(`Synced (${count})`);
@@ -152,7 +160,7 @@ function sync_appearance_widgets(settings, widgets) {
     if (next_rgba.parse(next_color) && !color_btn.get_rgba().equal(next_rgba)) color_btn.set_rgba(next_rgba);
     const next_idx = match_preset(next_color);
     const target_idx = next_idx >= 0 ? next_idx : BORDER_PRESETS.length;
-    if (preset_combo.get_active() !== target_idx) preset_combo.set_active(target_idx);
+    if (preset_combo.selected !== target_idx) preset_combo.selected = target_idx;
 }
 
 export function build_appearance_page(ext_settings, settings, signals) {

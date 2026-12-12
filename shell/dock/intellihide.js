@@ -4,9 +4,12 @@
 import GLib from 'gi://GLib';
 
 export const MAX_TRACKED_WINDOWS = 128;
+const WIN_NORMAL = 0;
+const WIN_DIALOG = 3;
+const WIN_MODAL_DIALOG = 4;
 
 export function is_candidate_window_type(wtype) {
-    return wtype === 0 || wtype === 3 || wtype === 4;
+    return wtype === WIN_NORMAL || wtype === WIN_DIALOG || wtype === WIN_MODAL_DIALOG;
 }
 
 export function boxes_overlap(a, b) {
@@ -79,6 +82,7 @@ export class IntellihideTracker {
                 this.queue_update();
             }),
             d.connect('grab-op-end', () => this.update()),
+            d.connect('in-fullscreen-changed', () => this.update()),
         );
         const wm = global.workspace_manager;
         if (wm) {
@@ -118,6 +122,7 @@ export class IntellihideTracker {
             meta_win.connect('position-changed', () => this.queue_update()),
             meta_win.connect('size-changed', () => this.queue_update()),
             meta_win.connect('notify::minimized', () => this.update()),
+            meta_win.connect('workspace-changed', () => this.update()),
             meta_win.connect('unmanaged', () => {
                 this._untrack_window(meta_win);
                 this.queue_update();
@@ -166,7 +171,6 @@ export class IntellihideTracker {
             if (!meta || !actor.visible) continue;
             const wtype = meta.get_window_type?.() ?? 0;
             if (!is_candidate_window_type(wtype) || meta.is_skip_taskbar?.()) continue;
-            if (typeof meta.get_monitor === 'function' && meta.get_monitor() !== mon_idx) continue;
             const on_ws = Boolean(meta.is_on_all_workspaces?.()) || (!ws || meta.get_workspace?.() === ws);
             if (!on_ws) continue;
             const rect = meta.get_frame_rect ? meta.get_frame_rect() : { x: 0, y: 0, width: 0, height: 0 };

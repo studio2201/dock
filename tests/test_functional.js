@@ -9,7 +9,7 @@ import {
 } from '../shell/dock/intellihide.js';
 import {
     build_dock_background_css, build_running_dot_css, build_separator_css, compute_dock_margins,
-    DOCK_EDGE_MARGIN, EDGE_GEOMETRY, is_shared_monitor_edge,
+    DOCK_EDGE_MARGIN, EDGE_GEOMETRY, is_shared_monitor_edge, pick_cycle_window, should_build_edge_strip,
 } from '../core/ui/dock_style.js';
 import { SUITE_COLOR_TARGETS,
     format_rgba, is_dark_rgba, parse_rgba, sync_color_across_suite, text_color_for_css } from '../shell/ui/settings/color.js';
@@ -114,7 +114,14 @@ function verify_dock_geometry(s) {
     assert(m_pill.bottom === DOCK_EDGE_MARGIN &&
         m_pill.top === 0 &&
         m_panel.bottom === 0 &&
+        compute_dock_margins('BOTTOM', false, 6, true).bottom === 0 &&
         m_cust.bottom === 14 && compute_dock_margins('BOTTOM', false, NaN).bottom === DOCK_EDGE_MARGIN, 'margins');
+    assert(should_build_edge_strip(false, false) && !should_build_edge_strip(true, false) &&
+        !should_build_edge_strip(false, true), 'edge strip gating');
+    const w1 = { get_id: () => 1 }, w2 = { get_id: () => 2 }, w3 = { get_id: () => 3 };
+    assert(pick_cycle_window([w3, w1, w2], w1, true) === w2 &&
+        pick_cycle_window([w3, w1, w2], w2, true) === w3 &&
+        pick_cycle_window([w3, w1, w2], w1, false) === w3, 'stable 3-window scroll cycling');
     const mon_l = { x: 0, y: 0, width: 1920, height: 1080 }, mon_r = { x: 1920, y: 0, width: 1920, height: 1080 };
     const mon_b = { x: 0, y: 1080, width: 1920, height: 1080 }, mon_diag = { x: 1920, y: 1080, width: 1920, height: 1080 };
     assert(is_shared_monitor_edge(mon_l,

@@ -2,7 +2,6 @@
 // Libadwaita Preferences Clicks & Scroll and About & Support pages, shared row builders, and border presets.
 
 import Adw from 'gi://Adw';
-import Gio from 'gi://Gio';
 import Gtk from 'gi://Gtk';
 import { CLICK_ACTIONS, MIDDLE_CLICK_ACTIONS, SCROLL_ACTIONS } from './gsettings.js';
 
@@ -42,37 +41,27 @@ export function make_spin_row(title, subtitle, value, min, max, step, on_change)
 }
 
 export function make_combo_row(title, subtitle, items, active_idx, on_change) {
-    const row = new Adw.ActionRow({ title, subtitle });
-    const combo = new Gtk.ComboBoxText({ valign: Gtk.Align.CENTER });
-    for (const item of items) combo.append_text(item);
-    combo.set_active(Math.max(0, active_idx));
-    combo.connect('changed', () => on_change(combo.get_active()));
-    row.add_suffix(combo);
-    row.activatable_widget = combo;
-    return [row, combo];
+    const row = new Adw.ComboRow({
+        title, subtitle, model: Gtk.StringList.new(items),
+        selected: Math.max(0, active_idx),
+    });
+    row.connect('notify::selected', () => on_change(row.selected));
+    return [row, row];
 }
 
 function add_link_row(group, title, subtitle, button_label, url, fallback_url = null) {
     const row = new Adw.ActionRow({ title, subtitle });
-    const btn = new Gtk.Button({
-        label: button_label,
-        valign: Gtk.Align.CENTER,
-        css_classes: ['pill'],
-    });
+    const btn = new Gtk.Button({ label: button_label, valign: Gtk.Align.CENTER, css_classes: ['pill'] });
     btn.connect('clicked', () => {
-        let ok = false;
-        try {
-            ok = Boolean(Gio.AppInfo.launch_default_for_uri(url, null));
-        } catch (_e) {
-            ok = false;
-        }
-        if (!ok && fallback_url) {
-            try { Gio.AppInfo.launch_default_for_uri(fallback_url, null); } catch (_e2) { /* ignore */ }
-        }
+        const win = btn.get_root?.() ?? null;
+        const launcher = new Gtk.UriLauncher({ uri: url });
+        launcher.launch(win, null, (_l, res) => {
+            try { launcher.launch_finish(res); } catch (_e) {
+                if (fallback_url) new Gtk.UriLauncher({ uri: fallback_url }).launch(win, null, null);
+            }
+        });
     });
-    row.add_suffix(btn);
-    row.activatable_widget = btn;
-    group.add(row);
+    row.add_suffix(btn); row.activatable_widget = btn; group.add(row);
 }
 
 function build_click_action_group(settings) {
@@ -131,11 +120,11 @@ function build_click_action_group(settings) {
 
 function sync_action_combos(settings, click_combo, mid_combo, scroll_combo) {
     const c_idx = Math.max(0, CLICK_ACTIONS.indexOf(settings.click_action()));
-    if (click_combo.get_active() !== c_idx) click_combo.set_active(c_idx);
+    if (click_combo.selected !== c_idx) click_combo.selected = c_idx;
     const m_idx = Math.max(0, MIDDLE_CLICK_ACTIONS.indexOf(settings.middle_click_action()));
-    if (mid_combo.get_active() !== m_idx) mid_combo.set_active(m_idx);
+    if (mid_combo.selected !== m_idx) mid_combo.selected = m_idx;
     const s_idx = Math.max(0, SCROLL_ACTIONS.indexOf(settings.scroll_action()));
-    if (scroll_combo.get_active() !== s_idx) scroll_combo.set_active(s_idx);
+    if (scroll_combo.selected !== s_idx) scroll_combo.selected = s_idx;
 }
 
 function build_interaction_guide_group() {
@@ -148,7 +137,7 @@ function build_interaction_guide_group() {
         const badge = new Gtk.Label({
             label: badge_text,
             valign: Gtk.Align.CENTER,
-            css_classes: ['dim-label', 'monospace'],
+            css_classes: ['dimmed', 'monospace'],
         });
         row.add_suffix(badge);
         guide_group.add(row);
@@ -178,7 +167,7 @@ export function build_clicks_page(ext_settings, settings, signals) {
 
 function build_about_header_group(version_name) {
     const header_group = new Adw.PreferencesGroup({
-        title: 'Reef — Wayland-Native Intelligent Dock for GNOME 45–50',
+        title: 'Reef — Wayland-Native Intelligent Dock for GNOME 51',
         description: 'Fast screen-edge dock with pressure barriers, Kelp-friendly window-dodge intellihide, ' +
             'scroll window cycling, and custom pill styling.',
     });
@@ -187,7 +176,7 @@ function build_about_header_group(version_name) {
         title: 'Reef Release Version',
         subtitle: 'Zero-subprocess, zero-telemetry Wayland dock extension for GNOME Shell',
     });
-    const clean_ver = String(version_name || '1.4.0').replace(/^v/, '');
+    const clean_ver = String(version_name || '1.7.3').replace(/^v/, '');
     ver_row.add_suffix(new Gtk.Label({
         label: `v${clean_ver}`, valign: Gtk.Align.CENTER, css_classes: ['monospace'],
     }));
@@ -208,7 +197,7 @@ function build_support_group() {
     const support_group = new Adw.PreferencesGroup({
         title: 'Support &amp; Community',
         description: 'If Reef improves your daily workflow alongside Kelp, starring the repository or sponsoring ' +
-            'development helps keep GNOME 45–50 support fast and rock-solid.',
+            'development helps keep GNOME 51 support fast and rock-solid.',
     });
 
     add_link_row(
@@ -244,7 +233,7 @@ function build_support_group() {
     return support_group;
 }
 
-export function build_about_page(version_name = 'v1.7.2') {
+export function build_about_page(version_name = 'v1.7.3') {
     const page = new Adw.PreferencesPage({
         title: 'About & Support',
         icon_name: 'help-about-symbolic',

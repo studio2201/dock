@@ -22,17 +22,8 @@
     border-radius: 0px;
 }
 
-.reef-dock-vertical #dash .dash-background {
-    margin: 0px;
-    padding: 10px 6px;
-}
-
 .reef-dock-container #dash .dash-separator {
     margin: 0px 4px;
-}
-
-.reef-dock-vertical #dash .dash-separator {
-    margin: 4px 0px;
 }
 
 .reef-dock-container #dash .dash-item-container .app-well-app,

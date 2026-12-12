@@ -14,10 +14,22 @@ export const EDGE_GEOMETRY = Object.freeze({
     }),
 });
 
-export function compute_dock_margins(_position, extend_height, margin_px = DOCK_EDGE_MARGIN) {
+export function compute_dock_margins(_position, extend_height, margin_px = DOCK_EDGE_MARGIN, dock_fixed = false) {
     const num = Number(margin_px ?? DOCK_EDGE_MARGIN);
     const gap = Math.max(0, Math.min(24, Math.round(Number.isFinite(num) ? num : DOCK_EDGE_MARGIN)));
-    return { top: 0, right: 0, bottom: extend_height ? 0 : gap, left: 0 };
+    return { top: 0, right: 0, bottom: extend_height || dock_fixed ? 0 : gap, left: 0 };
+}
+
+export function should_build_edge_strip(require_pressure, shared_edge) {
+    return !require_pressure && !shared_edge;
+}
+
+export function pick_cycle_window(wins, focus_win, up) {
+    if (!Array.isArray(wins) || wins.length === 0) return null;
+    const ordered = [...wins].sort((a, b) => (a?.get_id?.() ?? 0) - (b?.get_id?.() ?? 0));
+    const cur_idx = Math.max(0, ordered.indexOf(focus_win));
+    const next_idx = up ? (cur_idx + 1) % ordered.length : (cur_idx - 1 + ordered.length) % ordered.length;
+    return ordered[next_idx];
 }
 
 export function is_shared_monitor_edge(mon, monitors, _pos = 'BOTTOM') {

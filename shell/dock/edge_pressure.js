@@ -7,7 +7,7 @@ import Shell from 'gi://Shell';
 import St from 'gi://St';
 import { PressureBarrier } from 'resource:///org/gnome/shell/ui/layout.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-import { EDGE_GEOMETRY, is_shared_monitor_edge } from '../../core/ui/dock_style.js';
+import { EDGE_GEOMETRY, is_shared_monitor_edge, should_build_edge_strip } from '../../core/ui/dock_style.js';
 
 const PRESSURE_TIMEOUT_MS = 1000;
 const AUTOHIDE_DELAY_MS = 220;
@@ -45,8 +45,10 @@ export class EdgePressureController {
         if (!mon) return;
         const pos = this.settings.dock_position();
         const monitors = Main.layoutManager?.monitors ?? [];
+        const req_pressure = this.settings.require_pressure_to_show();
+        const shared_edge = is_shared_monitor_edge(mon, monitors, pos);
 
-        if (this.settings.require_pressure_to_show() && !is_shared_monitor_edge(mon, monitors, pos)) {
+        if (req_pressure && !shared_edge) {
             try {
                 const threshold = this.settings.pressure_threshold();
                 this._pressure_barrier = new PressureBarrier(
@@ -57,7 +59,7 @@ export class EdgePressureController {
                 this._barrier_sig = this._pressure_barrier.connect('trigger', () => {
                     this._on_edge_triggered();
                 });
-                const coords = compute_barrier_coords(mon, pos);
+                const coords = compute_barrier_coords(mon);
                 this._barrier = new Meta.Barrier({
                     backend: global.backend,
                     x1: coords.x1,
@@ -69,10 +71,11 @@ export class EdgePressureController {
                 this._pressure_barrier.addBarrier(this._barrier);
             } catch (_e) {
                 this._destroy_barrier();
+                if (!shared_edge) this._build_edge_strip(mon, pos);
             }
+        } else if (should_build_edge_strip(req_pressure, shared_edge)) {
+            this._build_edge_strip(mon, pos);
         }
-
-        this._build_edge_strip(mon, pos);
     }
 
     _build_edge_strip(mon, pos) {

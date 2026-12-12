@@ -4,10 +4,9 @@
 import Clutter from 'gi://Clutter';
 import St from 'gi://St';
 import { gettext as _ } from 'resource:///org/gnome/shell/extensions/extension.js';
-import * as BoxPointer from 'resource:///org/gnome/shell/ui/boxpointer.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
-import { build_running_dot_css } from '../../core/ui/dock_style.js';
+import { build_running_dot_css, pick_cycle_window } from '../../core/ui/dock_style.js';
 import { MAX_TRACKED_WINDOWS } from './intellihide.js';
 
 const POPUP_SIDE = St.Side.BOTTOM;
@@ -53,13 +52,18 @@ export class AppActionsController {
     }
 
     _bind_dock_context_menu() {
-        const target = this.dock.dash?._showAppsIcon?.toggleButton ?? this.dock.actor;
+        const btn = this.dock.dash?._showAppsIcon?.toggleButton;
+        const bg = this.dock.dash?._background;
+        const target = bg ?? btn ?? this.dock.actor;
         if (!target) return;
         this._menu_manager = new PopupMenu.PopupMenuManager(target);
         this._context_menu = new PopupMenu.PopupMenu(target, 0.5, this._popup_side());
         Main.uiGroup.add_child(this._context_menu.actor);
         this._context_menu.actor.hide();
         this._menu_manager.addMenu(this._context_menu);
+        this._bg_signals.push([this._context_menu, this._context_menu.connect('open-state-changed', (_m, open) => {
+            if (!open) this.dock.pressure?.schedule_hide_check();
+        })]);
 
         const handler = (_actor, event) => {
             if (event.get_button() === Clutter.BUTTON_SECONDARY) {
@@ -68,9 +72,7 @@ export class AppActionsController {
             }
             return Clutter.EVENT_PROPAGATE;
         };
-        const btn = this.dock.dash?._showAppsIcon?.toggleButton;
         if (btn) this._bg_signals.push([btn, btn.connect('button-press-event', handler)]);
-        const bg = this.dock.dash?._background;
         if (bg) {
             bg.reactive = true;
             this._bg_signals.push([bg, bg.connect('button-press-event', handler)]);
@@ -91,11 +93,15 @@ export class AppActionsController {
 
     _open_quick_menu() {
         if (!this._context_menu) return;
+        const anchor = this.dock.dash?._showAppsIcon?.visible
+            ? this.dock.dash._showAppsIcon.toggleButton
+            : (this.dock.dash?._background ?? this.dock.actor);
+        if (anchor && this._context_menu._boxPointer) this._context_menu.sourceActor = anchor;
         this._context_menu._arrowSide = this._popup_side();
         this._context_menu.removeAll();
         const ah_item = new PopupMenu.PopupSwitchMenuItem(_('Intelligent Auto-Hide'), !this.settings.dock_fixed());
         ah_item.connect('toggled', (_item, state) => {
-            this._context_menu.close(BoxPointer.PopupAnimation.FULL);
+            this._context_menu.close({ animate: true });
             this.settings.set_dock_fixed(!state);
         });
         this._context_menu.addMenuItem(ah_item);
@@ -104,7 +110,7 @@ export class AppActionsController {
             _('Extend to Screen Edges (Panel Mode)'), this.settings.extend_height(),
         );
         ext_item.connect('toggled', (_item, state) => {
-            this._context_menu.close(BoxPointer.PopupAnimation.FULL);
+            this._context_menu.close({ animate: true });
             this.settings.set_extend_height(state);
         });
         this._context_menu.addMenuItem(ext_item);
@@ -112,11 +118,11 @@ export class AppActionsController {
 
         const prefs_item = new PopupMenu.PopupMenuItem(_('Reef Settings & About…'));
         prefs_item.connect('activate', () => {
-            this._context_menu.close(BoxPointer.PopupAnimation.FULL);
+            this._context_menu.close({ animate: true });
             this.extension?.openPreferences?.();
         });
         this._context_menu.addMenuItem(prefs_item);
-        this._context_menu.open(BoxPointer.PopupAnimation.FULL);
+        this._context_menu.open({ animate: true });
     }
 
     sync_icons() {
@@ -132,7 +138,8 @@ export class AppActionsController {
             const sync_dot = () => {
                 if (!app_icon._dot) return;
                 const iso = this.settings.isolate_workspaces(), wins = get_app_windows(app_icon.app, iso);
-                app_icon._dot.style = build_running_dot_css(this.settings, wins.length);
+                const next_css = build_running_dot_css(this.settings, wins.length);
+                if (app_icon._dot.style !== next_css) app_icon._dot.style = next_css;
                 app_icon._dot.translation_y = 0;
                 app_icon._dot.visible = iso ? wins.length > 0 : (app_icon.app.state !== 0 || wins.length > 0);
             };
@@ -143,8 +150,11 @@ export class AppActionsController {
             if (orig_update_dot) app_icon._updateRunningStyle = () => { orig_update_dot(); sync_dot(); };
             app_icon.activate = (button) => this._handle_activate(app_icon, button, orig_activate);
             const scroll_sig = app_icon.connect('scroll-event', (_actor, ev) => this._handle_scroll(app_icon, ev));
+            const menu_sig = app_icon.connect('menu-state-changed', (_a, open) => {
+                if (!open) this.dock.pressure?.schedule_hide_check();
+            });
             const destroy_sig = app_icon.connect('destroy', () => this._icon_hooks.delete(app_icon));
-            this._icon_hooks.set(app_icon, { orig_activate, orig_update_dot, scroll_sig, destroy_sig });
+            this._icon_hooks.set(app_icon, { orig_activate, orig_update_dot, scroll_sig, menu_sig, destroy_sig });
         }
         for (const [app_icon, hook] of Array.from(this._icon_hooks.entries())) {
             if (!current.has(app_icon)) this._unhook_icon(app_icon, hook);
@@ -183,8 +193,9 @@ export class AppActionsController {
         const wins = get_app_windows(app, this.settings.isolate_workspaces());
         if (action === 'quit') { for (const w of wins) w.delete?.(global.get_current_time()); return; }
         if (action === 'minimize') {
-            const focus_win = global.display?.get_focus_window?.() ?? wins[0];
-            if (focus_win && wins.includes(focus_win)) focus_win.minimize?.();
+            const focus_win = global.display?.get_focus_window?.();
+            const target = focus_win && wins.includes(focus_win) ? focus_win : wins[0];
+            target?.minimize?.();
             return;
         }
         if (app.can_open_new_window()) { app_icon.animateLaunch?.(); app.open_new_window(-1); }
@@ -211,11 +222,8 @@ export class AppActionsController {
             return Clutter.EVENT_STOP;
         }
         const wins = get_app_windows(app_icon.app, this.settings.isolate_workspaces());
-        if (wins.length === 0) return Clutter.EVENT_STOP;
-        const focus_win = global.display?.get_focus_window?.() ?? null;
-        const cur_idx = Math.max(0, wins.indexOf(focus_win));
-        const next_idx = up ? (cur_idx + 1) % wins.length : (cur_idx - 1 + wins.length) % wins.length;
-        Main.activateWindow(wins[next_idx]);
+        const target = pick_cycle_window(wins, global.display?.get_focus_window?.() ?? null, up);
+        if (target) Main.activateWindow(target);
         return Clutter.EVENT_STOP;
     }
 
@@ -224,6 +232,7 @@ export class AppActionsController {
             app_icon.activate = hook.orig_activate;
             if (hook.orig_update_dot) app_icon._updateRunningStyle = hook.orig_update_dot;
             app_icon.disconnect(hook.scroll_sig);
+            if (hook.menu_sig) app_icon.disconnect(hook.menu_sig);
             app_icon.disconnect(hook.destroy_sig);
         } catch (_e) { /* ignore */ }
         this._icon_hooks.delete(app_icon);

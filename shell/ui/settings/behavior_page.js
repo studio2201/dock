@@ -84,7 +84,7 @@ function sync_behavior_widgets(settings, widgets) {
     if (fixed_sw.active !== settings.dock_fixed()) fixed_sw.active = settings.dock_fixed();
     if (ih_sw.active !== settings.intellihide()) ih_sw.active = settings.intellihide();
     const m_idx = Math.max(0, INTELLIHIDE_MODES.indexOf(settings.intellihide_mode()));
-    if (mode_combo.get_active() !== m_idx) mode_combo.set_active(m_idx);
+    if (mode_combo.selected !== m_idx) mode_combo.selected = m_idx;
     if (press_sw.active !== settings.require_pressure_to_show()) press_sw.active = settings.require_pressure_to_show();
     if (thresh_spin.get_value_as_int() !== settings.pressure_threshold()) {
         thresh_spin.set_value(settings.pressure_threshold());
