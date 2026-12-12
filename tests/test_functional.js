@@ -17,14 +17,14 @@ import {
     CLICK_ACTIONS, DOCK_POSITIONS, ExtensionSettings, INTELLIHIDE_MODES,
     MIDDLE_CLICK_ACTIONS, SCROLL_ACTIONS,
 } from '../shell/ui/settings/gsettings.js';
+import { build_clicks_page } from '../shell/ui/settings/clicks_page.js';
 import {
-    BORDER_PRESETS, build_about_page, build_clicks_page, make_combo_row, make_spin_row, make_switch_row,
+    BORDER_PRESETS, build_about_page, make_combo_row, make_spin_row, make_switch_row,
 } from '../shell/ui/settings/prefs_pages.js';
-const DECODER = new TextDecoder('utf-8');
 const REPO_ROOT = Gio.File.new_for_uri(import.meta.url).get_parent().get_parent().get_path();
-const CODE_ROOTS = ['core', 'shell'].map((name) => GLib.build_filenamev([REPO_ROOT, name]));
-const is_code = (file) => CODE_ROOTS.some((root) => file.startsWith(root + '/'));
-function assert(cond, msg) { if (!cond) throw new Error(`Verification failed: ${msg}`); }
+function assert(cond, msg) {
+    if (!cond) throw new Error(`Verification failed: ${msg}`);
+}
 
 function prepare_test_environment() {
     const tmp_dir = GLib.dir_make_tmp('reef-verify-XXXXXX'), schema_xml = 'org.gnome.shell.extensions.reef.gschema.xml';
@@ -66,14 +66,22 @@ function verify_default_settings(s) {
 }
 
 function verify_setting_clamps(s) {
-    s.set_show_icon_background(true); assert(s.show_icon_background() === true, 'toggle show_icon_background');
-    s.set_dock_position('LEFT'); assert(s.dock_position() === 'BOTTOM' && !s.is_vertical(), 'locked bottom position');
-    s.set_dock_position('INVALID'); assert(s.dock_position() === 'BOTTOM' && !s.is_vertical(), 'invalid position fallback');
-    s.set_dash_max_icon_size(999); assert(s.dash_max_icon_size() === 64, 'clamp max icon size');
-    s.set_dash_max_icon_size(10); assert(s.dash_max_icon_size() === 24, 'clamp min icon size');
-    s.set_dock_margin(99); assert(s.dock_margin() === 24, 'clamp max dock margin');
-    s.set_dock_margin(-5); assert(s.dock_margin() === 0, 'clamp min dock margin');
-    s.set_border_color_rgba('#2ec27e'); assert(s.border_color_rgba() === 'rgba(46, 194, 126, 1)', 'hex color normalization');
+    s.set_show_icon_background(true);
+    assert(s.show_icon_background() === true, 'toggle show_icon_background');
+    s.set_dock_position('LEFT');
+    assert(s.dock_position() === 'BOTTOM' && !s.is_vertical(), 'locked bottom position');
+    s.set_dock_position('INVALID');
+    assert(s.dock_position() === 'BOTTOM' && !s.is_vertical(), 'invalid position fallback');
+    s.set_dash_max_icon_size(999);
+    assert(s.dash_max_icon_size() === 64, 'clamp max icon size');
+    s.set_dash_max_icon_size(10);
+    assert(s.dash_max_icon_size() === 24, 'clamp min icon size');
+    s.set_dock_margin(99);
+    assert(s.dock_margin() === 24, 'clamp max dock margin');
+    s.set_dock_margin(-5);
+    assert(s.dock_margin() === 0, 'clamp min dock margin');
+    s.set_border_color_rgba('#2ec27e');
+    assert(s.border_color_rgba() === 'rgba(46, 194, 126, 1)', 'hex color normalization');
 }
 
 function verify_running_dot_css(s) {
@@ -91,9 +99,18 @@ function verify_reset_defaults(s) {
     const mock_store = {};
     const mock_s = new ExtensionSettings({
         settings_schema: { has_key: () => true },
-        get_boolean: (k) => mock_store[k] ?? false, set_boolean: (k, v) => { mock_store[k] = v; },
-        get_uint: (k) => mock_store[k] ?? 0, set_uint: (k, v) => { mock_store[k] = v; },
-        get_string: (k) => mock_store[k] ?? '', set_string: (k, v) => { mock_store[k] = v; },
+        get_boolean: (k) => mock_store[k] ?? false,
+        set_boolean: (k, v) => {
+            mock_store[k] = v;
+        },
+        get_uint: (k) => mock_store[k] ?? 0,
+        set_uint: (k, v) => {
+            mock_store[k] = v;
+        },
+        get_string: (k) => mock_store[k] ?? '',
+        set_string: (k, v) => {
+            mock_store[k] = v;
+        },
     });
     mock_s.reset_defaults();
     assert(mock_s.intellihide() &&
@@ -172,10 +189,14 @@ async function verify_gtk_pages(ext_settings, s) {
                 if (w instanceof Gtk.Label) assert(!w.get_text().includes('&amp;'), `Unescaped &amp;: ${w.get_text()}`);
                 for (let c = w.get_first_child?.(); c; c = c.get_next_sibling?.()) walk_labels(c);
             };
-            walk_labels(p1); walk_labels(p2);
+            walk_labels(p1);
+            walk_labels(p2);
             for (const [obj, sig] of signals) obj.disconnect(sig);
         }
-    } catch (e) { if (String(e).includes('Verification failed')) throw e; }
+    } catch (e) {
+        if (String(e).includes('Verification failed')) throw e;
+        /* GTK4/Adw display unavailable in headless test runner */
+    }
 }
 
 function cleanup_test_environment(tmp_dir, dst_xml) {

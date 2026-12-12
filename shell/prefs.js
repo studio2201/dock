@@ -4,8 +4,9 @@
 import { ExtensionPreferences } from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 import { build_appearance_page } from './ui/settings/appearance_page.js';
 import { build_behavior_page } from './ui/settings/behavior_page.js';
+import { build_clicks_page } from './ui/settings/clicks_page.js';
 import { ExtensionSettings } from './ui/settings/gsettings.js';
-import { build_about_page, build_clicks_page } from './ui/settings/prefs_pages.js';
+import { build_about_page } from './ui/settings/prefs_pages.js';
 
 export default class ReefPreferences extends ExtensionPreferences {
     fillPreferencesWindow(window) {
@@ -21,7 +22,10 @@ export default class ReefPreferences extends ExtensionPreferences {
             for (const [obj, sig] of signals) obj.disconnect(sig);
             signals.length = 0;
         };
-        window.connect('close-request', () => { cleanup(); return false; });
+        window.connect('close-request', () => {
+            cleanup();
+            return false;
+        });
         window.connect('destroy', cleanup);
     }
 }

@@ -90,7 +90,13 @@ function build_color_rows(settings) {
             }
         },
     );
-    return { rows: [color_row, preset_row], widgets: { color_btn, preset_combo }, set_pick: (fn) => { on_pick = fn; } };
+    return {
+        rows: [color_row, preset_row],
+        widgets: { color_btn, preset_combo },
+        set_pick: (fn) => {
+            on_pick = fn;
+        },
+    };
 }
 
 function build_style_group(settings) {

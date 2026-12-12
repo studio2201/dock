@@ -25,15 +25,9 @@ export function boxes_overlap(a, b) {
 
 export function is_maximized_or_fullscreen(meta_win) {
     if (!meta_win) return false;
-    if (typeof meta_win.is_fullscreen === 'function' && meta_win.is_fullscreen()) {
-        return true;
-    }
-    if (Boolean(meta_win.fullscreen)) {
-        return true;
-    }
-    if (typeof meta_win.is_maximized === 'function') {
-        return Boolean(meta_win.is_maximized());
-    }
+    if (typeof meta_win.is_fullscreen === 'function' && meta_win.is_fullscreen()) return true;
+    if (Boolean(meta_win.fullscreen)) return true;
+    if (typeof meta_win.is_maximized === 'function') return Boolean(meta_win.is_maximized());
     return Boolean(meta_win.maximized_horizontally || meta_win.maximized_vertically);
 }
 
@@ -135,7 +129,11 @@ export class IntellihideTracker {
         const ids = this._window_signals.get(meta_win);
         if (!ids) return;
         for (const id of ids) {
-            try { meta_win.disconnect(id); } catch (_e) { /* ignore disposed window */ }
+            try {
+                meta_win.disconnect(id);
+            } catch (_e) {
+                /* ignore disposed window */
+            }
         }
         this._window_signals.delete(meta_win);
     }
@@ -161,7 +159,6 @@ export class IntellihideTracker {
         if (typeof global === 'undefined' || !global.get_window_actors) return [];
         const ws = global.workspace_manager?.get_active_workspace?.() ?? null;
         const focus_win = global.display?.get_focus_window?.() ?? null;
-        const mon_idx = this.dock.monitor_index;
         const actors = global.get_window_actors();
         const list = [];
 
@@ -199,14 +196,12 @@ export class IntellihideTracker {
         const windows = this.collect_workspace_windows();
         let focus_app_id = null;
         for (let i = 0; i < windows.length; i += 1) {
-            if (windows[i].focused) { focus_app_id = windows[i].app_id; break; }
+            if (windows[i].focused) {
+                focus_app_id = windows[i].app_id;
+                break;
+            }
         }
-        this.overlapping = evaluate_intellihide_overlap(
-            static_box,
-            windows,
-            this.settings.intellihide_mode(),
-            focus_app_id,
-        );
+        this.overlapping = evaluate_intellihide_overlap(static_box, windows, this.settings.intellihide_mode(), focus_app_id);
         this.on_change(this.overlapping);
     }
 

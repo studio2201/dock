@@ -69,7 +69,8 @@ export class EdgePressureController {
                     directions: coords.direction,
                 });
                 this._pressure_barrier.addBarrier(this._barrier);
-            } catch (_e) {
+            } catch (err) {
+                console.debug('[reef] PressureBarrier unavailable, using edge strip fallback:', err);
                 this._destroy_barrier();
                 if (!shared_edge) this._build_edge_strip(mon, pos);
             }
@@ -132,18 +133,34 @@ export class EdgePressureController {
 
     _destroy_barrier() {
         if (this._pressure_barrier && this._barrier) {
-            try { this._pressure_barrier.removeBarrier(this._barrier); } catch (_e) { /* ignore */ }
+            try {
+                this._pressure_barrier.removeBarrier(this._barrier);
+            } catch (_e) {
+                /* barrier already removed during teardown */
+            }
         }
         if (this._barrier) {
-            try { this._barrier.destroy(); } catch (_e) { /* ignore */ }
+            try {
+                this._barrier.destroy();
+            } catch (_e) {
+                /* barrier already disposed */
+            }
             this._barrier = null;
         }
         if (this._pressure_barrier) {
             if (this._barrier_sig > 0) {
-                try { this._pressure_barrier.disconnect(this._barrier_sig); } catch (_e) { /* ignore */ }
+                try {
+                    this._pressure_barrier.disconnect(this._barrier_sig);
+                } catch (_e) {
+                    /* pressure barrier signal already disconnected */
+                }
                 this._barrier_sig = 0;
             }
-            try { this._pressure_barrier.destroy(); } catch (_e) { /* ignore */ }
+            try {
+                this._pressure_barrier.destroy();
+            } catch (_e) {
+                /* pressure barrier already disposed */
+            }
             this._pressure_barrier = null;
         }
     }
@@ -154,7 +171,11 @@ export class EdgePressureController {
             this._edge_strip.disconnect(this._strip_sig);
             this._strip_sig = 0;
         }
-        try { Main.layoutManager.removeChrome(this._edge_strip); } catch (_e) { /* ignore */ }
+        try {
+            Main.layoutManager.removeChrome(this._edge_strip);
+        } catch (_e) {
+            /* edge strip already removed from layoutManager chrome */
+        }
         this._edge_strip.destroy();
         this._edge_strip = null;
     }

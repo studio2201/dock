@@ -30,7 +30,7 @@ Reef (`reef@studio2201.github.io`) is built on four uncompromising engineering p
 ## 3. Process-Boundary & GNOME Shell / EGO Lifecycle Invariants (`tests/test_refusal.js`)
 
 - **ES2022 Strictness**: Zero `var` declarations (`const`/`let` only) and zero loose equality operators (`===`/`!==` only).
-- **Process Boundary Separation**: `shell/prefs.js` runs in the GTK4 `gnome-extensions-app` process. Neither `prefs.js` nor any module in its import chain (`shell/dock/intellihide.js`, `core/ui/dock_style.js`, `shell/ui/settings/gsettings.js`, `shell/ui/settings/color.js`, `shell/ui/settings/prefs_pages.js`, `shell/ui/settings/behavior_page.js`, `shell/ui/settings/appearance_page.js`) may import compositor-only typelibs (`gi://Meta`, `gi://Clutter`, `gi://St`, `gi://Shell`, `resource:///org/gnome/shell/*`).
+- **Process Boundary Separation**: `shell/prefs.js` runs in the GTK4 `gnome-extensions-app` process. Neither `prefs.js` nor any module in its import chain (`shell/dock/intellihide.js`, `core/ui/dock_style.js`, `shell/ui/settings/gsettings.js`, `shell/ui/settings/color.js`, `shell/ui/settings/prefs_pages.js`, `shell/ui/settings/clicks_page.js`, `shell/ui/settings/behavior_page.js`, `shell/ui/settings/appearance_page.js`) may import compositor-only typelibs (`gi://Meta`, `gi://Clutter`, `gi://St`, `gi://Shell`, `resource:///org/gnome/shell/*`).
 - **Deterministic EGO Teardown**: `shell/extension.js` performs zero top-level work at import time and deterministically cleans up all `Meta.Barrier` / `PressureBarrier` instances, chrome actors, struts, named `GLib` timers, and signals while restoring `Main.overview.dash` on `disable()`.
 
 ---
@@ -41,19 +41,22 @@ Reef (`reef@studio2201.github.io`) is built on four uncompromising engineering p
 - [`tests/test_refusal.js`](tests/test_refusal.js): Zero-dependency GJS architectural lint, Page Rule (`16..=256` lines, `<= 8` entries/dir), process-boundary check, and invariant audit (`gjs -m tests/test_refusal.js`).
 - [`tests/test_functional.js`](tests/test_functional.js): Headless behavioral test suite over the dock, settings and color helpers, with the GTK4/Libadwaita Preferences inspection (`gjs -m tests/test_functional.js`).
 
-### GNOME Shell Extension (`shell/` + `core/` — 13 JS pages across 2 domain trees)
+### GNOME Shell Extension (`shell/` + `core/` — 16 JS pages across 2 domain trees; 18 total with `tests/`)
 - **Root Entrypoints**:
   - [`shell/extension.js`](shell/extension.js): `ReefExtension extends Extension` EGO lifecycle entrypoint.
   - [`shell/prefs.js`](shell/prefs.js): `ReefPreferences extends ExtensionPreferences` 4-tab GTK4 / Libadwaita preferences UI.
-- **Dock Engine (`shell/dock/` — 5 pages)**:
+- **Dock Engine (`shell/dock/` — 7 pages)**:
   - [`dock_manager.js`](shell/dock/dock_manager.js): Multi-monitor dock lifecycle coordinator, overview dash restoration, and Ubuntu Dock / Dash to Dock safe coexistence.
-  - [`dock_container.js`](shell/dock/dock_container.js): Screen-edge dock chrome actor (`St.BoxLayout` + native `Dash.Dash`), workspace strut management, and slide animations.
+  - [`dock_container.js`](shell/dock/dock_container.js): Screen-edge dock chrome actor (`St.BoxLayout` + native `Dash.Dash`), workspace strut management, visibility state machine, and slide animations.
+  - [`dock_layout.js`](shell/dock/dock_layout.js): Dash layout, filtered redisplay, sizer bind constraints, and static box placement.
   - [`intellihide.js`](shell/dock/intellihide.js): Pure window-dodge overlap evaluator (`ALL_WINDOWS`, `FOCUSED_WINDOW`, `MAXIMIZED_ONLY`) and active-workspace geometry tracker.
   - [`edge_pressure.js`](shell/dock/edge_pressure.js): Wayland `Meta.Barrier` + `LayoutManager.PressureBarrier` edge reveal and named auto-hide dwell timer.
-  - [`app_actions.js`](shell/dock/app_actions.js): Left-click focus/cycle/minimize, middle-click launch/minimize/quit, scroll-wheel window/workspace cycling, and quick context menu.
-- **UI, Styling & Settings (`core/ui/` + `shell/ui/` — 6 JS pages + stylesheet)**:
+  - [`app_actions.js`](shell/dock/app_actions.js): Left-click focus/cycle/minimize, middle-click launch/minimize/quit, and scroll-wheel window/workspace cycling.
+  - [`quick_menu.js`](shell/dock/quick_menu.js): Right-click quick context menu for Intelligent Auto-Hide, Panel Mode, and Settings access.
+- **UI, Styling & Settings (`core/ui/` + `shell/ui/` — 7 JS pages + stylesheet)**:
   - [`dock_style.js`](core/ui/dock_style.js), [`stylesheet.css`](shell/ui/stylesheet.css)
-  - `settings/`: [`color.js`](shell/ui/settings/color.js), [`gsettings.js`](shell/ui/settings/gsettings.js), [`prefs_pages.js`](shell/ui/settings/prefs_pages.js), [`behavior_page.js`](shell/ui/settings/behavior_page.js), [`appearance_page.js`](shell/ui/settings/appearance_page.js)
-    - [`prefs_pages.js`](shell/ui/settings/prefs_pages.js): shared Libadwaita row builders, the Clicks & Scroll page, the About & Support page, and the border color presets.
+  - `settings/`: [`color.js`](shell/ui/settings/color.js), [`gsettings.js`](shell/ui/settings/gsettings.js), [`prefs_pages.js`](shell/ui/settings/prefs_pages.js), [`clicks_page.js`](shell/ui/settings/clicks_page.js), [`behavior_page.js`](shell/ui/settings/behavior_page.js), [`appearance_page.js`](shell/ui/settings/appearance_page.js)
+    - [`prefs_pages.js`](shell/ui/settings/prefs_pages.js): shared Libadwaita row builders, border color presets, and the About & Support page.
+    - [`clicks_page.js`](shell/ui/settings/clicks_page.js): Clicks & Scroll page (click/scroll action combos and interaction quick reference).
     - [`behavior_page.js`](shell/ui/settings/behavior_page.js): Dock & Behavior page (auto-hide, intellihide dodge mode, edge pressure, multi-monitor).
     - [`appearance_page.js`](shell/ui/settings/appearance_page.js): Icons & Appearance page (launcher icons, dock pill styling, border color presets).

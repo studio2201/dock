@@ -32,7 +32,11 @@ function build_position_group(settings) {
     const [mode_row, mode_combo] = make_combo_row(
         'Intellihide Dodge Mode', 'All Windows prevents the dock from covering unfocused tiled columns in Kelp',
         ih_labels, INTELLIHIDE_MODES.indexOf(settings.intellihide_mode()),
-        (idx) => { if (idx >= 0 && idx < INTELLIHIDE_MODES.length) settings.set_intellihide_mode(INTELLIHIDE_MODES[idx]); },
+        (idx) => {
+            if (idx >= 0 && idx < INTELLIHIDE_MODES.length) {
+                settings.set_intellihide_mode(INTELLIHIDE_MODES[idx]);
+            }
+        },
     );
     for (const r of [fixed_row, ih_row, mode_row]) pos_group.add(r);
     return { group: pos_group, widgets: { fixed_sw, ih_sw, mode_combo } };

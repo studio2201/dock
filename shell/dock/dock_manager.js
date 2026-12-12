@@ -7,6 +7,7 @@ import { ExtensionState } from 'resource:///org/gnome/shell/misc/extensionUtils.
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import { ExtensionSettings } from '../ui/settings/gsettings.js';
 import { DockContainer } from './dock_container.js';
+import { safe_disconnect } from './dock_layout.js';
 
 const CONFLICTING_DOCK_UUIDS = Object.freeze([
     'ubuntu-dock@ubuntu.com',
@@ -64,7 +65,9 @@ export class DockManager {
         try {
             const theme = this._current_theme ?? St.ThemeContext.get_for_stage(global.stage).get_theme();
             theme?.unload_stylesheet(this._current_style);
-        } catch (_e) { /* ignore */ }
+        } catch (_e) {
+            /* ignore stylesheet unload failure if theme context is disposed */
+        }
         this._current_style = null;
         this._current_theme = null;
     }
@@ -184,23 +187,23 @@ export class DockManager {
 
     _destroy_docks() {
         for (const dock of this.docks) {
-            try { dock.destroy(); } catch (err) { console.error(err); }
+            try {
+                dock.destroy();
+            } catch (err) {
+                console.error(err);
+            }
         }
         this.docks.length = 0;
     }
 
     destroy() {
         if (this._ext_mgr_sig > 0 && Main.extensionManager) {
-            try { Main.extensionManager.disconnect(this._ext_mgr_sig); } catch (_e) { /* ignore */ }
+            safe_disconnect(Main.extensionManager, this._ext_mgr_sig);
             this._ext_mgr_sig = 0;
         }
-        for (const id of this._layout_signals) {
-            try { Main.layoutManager.disconnect(id); } catch (_e) { /* ignore */ }
-        }
+        for (const id of this._layout_signals) safe_disconnect(Main.layoutManager, id);
         this._layout_signals.length = 0;
-        for (const [obj, sig] of this._signals) {
-            try { obj.disconnect(sig); } catch (_e) { /* ignore */ }
-        }
+        for (const [obj, sig] of this._signals) safe_disconnect(obj, sig);
         this._signals.length = 0;
         this._destroy_docks();
         this._restore_overview_dash();
