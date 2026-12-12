@@ -15,9 +15,7 @@ function settings_new_schema(schema) {
 
 export function watch_setting_keys(ext_settings, signals, sync_fn, keys) {
     for (const key of keys) {
-        if (ext_settings.settings_schema?.has_key(key)) {
-            signals.push([ext_settings, ext_settings.connect(`changed::${key}`, sync_fn)]);
-        }
+        signals.push([ext_settings, ext_settings.connect(`changed::${key}`, sync_fn)]);
     }
 }
 
@@ -63,27 +61,39 @@ const ENUM_SPEC = Object.freeze({
 export class ExtensionSettings {
     constructor(ext_settings) {
         this.ext = ext_settings;
-        this._ext = ext_settings;
-        this.int = settings_new_schema(INTERFACE_SCHEMA);
+        this._int = null;
+        this._int_checked = false;
+        this._int_sig = 0;
+        this._cache = new Map();
+        this._dark_cache = undefined;
+        this._ext_sig = ext_settings.connect('changed', (_s, key) => this._cache.delete(key));
 
-        for (const [key, def] of Object.entries(BOOL_KEYS)) {
+        for (const key of Object.keys(BOOL_KEYS)) {
             const prop = key.replace(/-/g, '_');
-            this[prop] = () => (this.ext.settings_schema?.has_key(key) ? this.ext.get_boolean(key) : def);
+            this[prop] = () => {
+                if (this._cache.has(key)) return this._cache.get(key);
+                const val = this.ext.get_boolean(key);
+                this._cache.set(key, val);
+                return val;
+            };
             this[`set_${prop}`] = (v) => {
-                if (this.ext.settings_schema?.has_key(key)) this.ext.set_boolean(key, Boolean(v));
+                const val = Boolean(v);
+                this._cache.set(key, val);
+                this.ext.set_boolean(key, val);
             };
         }
 
-        for (const [key, [min, max, def]] of Object.entries(UINT_BOUNDS)) {
+        for (const [key, [min, max]] of Object.entries(UINT_BOUNDS)) {
             const prop = key.replace(/-/g, '_');
             this[prop] = () => {
-                if (!this.ext.settings_schema?.has_key(key)) return def;
-                const raw = this.ext.get_uint(key);
-                return Math.max(min, Math.min(max, raw));
+                if (this._cache.has(key)) return this._cache.get(key);
+                const val = Math.max(min, Math.min(max, this.ext.get_uint(key)));
+                this._cache.set(key, val);
+                return val;
             };
             this[`set_${prop}`] = (v) => {
-                if (!this.ext.settings_schema?.has_key(key)) return;
                 const clamped = Math.max(min, Math.min(max, Math.round(Number(v) || 0)));
+                this._cache.set(key, clamped);
                 this.ext.set_uint(key, clamped);
             };
         }
@@ -91,42 +101,58 @@ export class ExtensionSettings {
         for (const [key, [allowed, def]] of Object.entries(ENUM_SPEC)) {
             const prop = key.replace(/-/g, '_');
             this[prop] = () => {
-                if (!this.ext.settings_schema?.has_key(key)) return def;
+                if (this._cache.has(key)) return this._cache.get(key);
                 const raw = this.ext.get_string(key);
-                return allowed.includes(raw) ? raw : def;
+                const val = allowed.includes(raw) ? raw : def;
+                this._cache.set(key, val);
+                return val;
             };
             this[`set_${prop}`] = (v) => {
-                if (!this.ext.settings_schema?.has_key(key)) return;
                 const valid = allowed.includes(v) ? v : def;
-                if (this.ext.get_string(key) !== valid) this.ext.set_string(key, valid);
+                if (this[prop]() !== valid) {
+                    this._cache.set(key, valid);
+                    this.ext.set_string(key, valid);
+                }
             };
         }
     }
 
     border_color_rgba() {
-        if (!this.ext.settings_schema?.has_key('border-color-rgba')) {
-            return format_rgba(parse_rgba('rgb(255,0,0)'));
-        }
-        return format_rgba(parse_rgba(this.ext.get_string('border-color-rgba')));
+        const key = 'border-color-rgba';
+        if (this._cache.has(key)) return this._cache.get(key);
+        const val = format_rgba(parse_rgba(this.ext.get_string(key)));
+        this._cache.set(key, val);
+        return val;
     }
 
     set_border_color_rgba(css_str) {
-        if (this.ext.settings_schema?.has_key('border-color-rgba')) {
-            this.ext.set_string('border-color-rgba', format_rgba(parse_rgba(css_str)));
-        }
+        const key = 'border-color-rgba';
+        const val = format_rgba(parse_rgba(css_str));
+        this._cache.set(key, val);
+        this.ext.set_string(key, val);
     }
 
-    is_vertical() {
-        return false;
+    interface_settings() {
+        if (!this._int_checked) {
+            this._int_checked = true;
+            this._int = settings_new_schema(INTERFACE_SCHEMA);
+            if (this._int) {
+                this._int_sig = this._int.connect('changed', () => {
+                    this._dark_cache = undefined;
+                });
+            }
+        }
+        return this._int;
     }
 
     is_dark() {
-        if (!this.int) return true;
-        const theme = this.int.get_string(INTERFACE_KEY).toLowerCase();
-        const scheme = this.int.settings_schema?.has_key('color-scheme')
-            ? this.int.get_string('color-scheme')
-            : '';
-        return theme.endsWith('dark') || theme.endsWith('inverse') || scheme === 'prefer-dark';
+        if (this._dark_cache !== undefined) return this._dark_cache;
+        const int_s = this.interface_settings();
+        if (!int_s) return (this._dark_cache = true);
+        const theme = int_s.get_string(INTERFACE_KEY).toLowerCase();
+        const scheme = int_s.get_string('color-scheme');
+        this._dark_cache = theme.endsWith('dark') || theme.endsWith('inverse') || scheme === 'prefer-dark';
+        return this._dark_cache;
     }
 
     reset_defaults() {
@@ -136,21 +162,23 @@ export class ExtensionSettings {
             ...Object.keys(ENUM_SPEC),
             'border-color-rgba',
         ];
-        if (typeof this._ext?.reset === 'function') {
-            for (const key of all_keys) {
-                if (this._ext.settings_schema?.has_key(key)) this._ext.reset(key);
-            }
-            return;
+        this.ext.delay();
+        for (const key of all_keys) this.ext.reset(key);
+        this.ext.apply();
+        this._cache.clear();
+    }
+
+    destroy() {
+        if (this._ext_sig > 0 && this.ext) {
+            this.ext.disconnect(this._ext_sig);
+            this._ext_sig = 0;
         }
-        for (const [key, def] of Object.entries(BOOL_KEYS)) {
-            this[`set_${key.replace(/-/g, '_')}`](def);
+        if (this._int_sig > 0 && this._int) {
+            this._int.disconnect(this._int_sig);
+            this._int_sig = 0;
         }
-        for (const [key, [, , def]] of Object.entries(UINT_BOUNDS)) {
-            this[`set_${key.replace(/-/g, '_')}`](def);
-        }
-        for (const [key, [, def]] of Object.entries(ENUM_SPEC)) {
-            this[`set_${key.replace(/-/g, '_')}`](def);
-        }
-        this.set_border_color_rgba('rgb(255,0,0)');
+        this._cache.clear();
+        this._int = null;
+        this.ext = null;
     }
 }

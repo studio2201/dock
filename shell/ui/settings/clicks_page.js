@@ -16,7 +16,7 @@ const INTERACTION_GUIDE = Object.freeze([
     ['Push Pointer to Screen Edge', 'Reveal auto-hidden dock via Wayland pressure barrier', 'Edge Pressure'],
 ]);
 
-function build_click_action_group(settings) {
+function build_click_action_group(settings, state) {
     const action_group = new Adw.PreferencesGroup({
         title: 'Icon Click &amp; Scroll Actions',
         description: 'Configure how left-click, middle-click, and mouse wheel scroll behave on dock icons',
@@ -33,7 +33,9 @@ function build_click_action_group(settings) {
         click_labels,
         CLICK_ACTIONS.indexOf(settings.click_action()),
         (idx) => {
-            if (idx >= 0 && idx < CLICK_ACTIONS.length) settings.set_click_action(CLICK_ACTIONS[idx]);
+            if (!state.syncing && idx >= 0 && idx < CLICK_ACTIONS.length) {
+                settings.set_click_action(CLICK_ACTIONS[idx]);
+            }
         },
     );
     action_group.add(click_row);
@@ -49,7 +51,7 @@ function build_click_action_group(settings) {
         middle_labels,
         MIDDLE_CLICK_ACTIONS.indexOf(settings.middle_click_action()),
         (idx) => {
-            if (idx >= 0 && idx < MIDDLE_CLICK_ACTIONS.length) {
+            if (!state.syncing && idx >= 0 && idx < MIDDLE_CLICK_ACTIONS.length) {
                 settings.set_middle_click_action(MIDDLE_CLICK_ACTIONS[idx]);
             }
         },
@@ -67,20 +69,27 @@ function build_click_action_group(settings) {
         scroll_labels,
         SCROLL_ACTIONS.indexOf(settings.scroll_action()),
         (idx) => {
-            if (idx >= 0 && idx < SCROLL_ACTIONS.length) settings.set_scroll_action(SCROLL_ACTIONS[idx]);
+            if (!state.syncing && idx >= 0 && idx < SCROLL_ACTIONS.length) {
+                settings.set_scroll_action(SCROLL_ACTIONS[idx]);
+            }
         },
     );
     action_group.add(scroll_row);
     return { group: action_group, click_combo, mid_combo, scroll_combo };
 }
 
-function sync_action_combos(settings, click_combo, mid_combo, scroll_combo) {
-    const c_idx = Math.max(0, CLICK_ACTIONS.indexOf(settings.click_action()));
-    if (click_combo.selected !== c_idx) click_combo.selected = c_idx;
-    const m_idx = Math.max(0, MIDDLE_CLICK_ACTIONS.indexOf(settings.middle_click_action()));
-    if (mid_combo.selected !== m_idx) mid_combo.selected = m_idx;
-    const s_idx = Math.max(0, SCROLL_ACTIONS.indexOf(settings.scroll_action()));
-    if (scroll_combo.selected !== s_idx) scroll_combo.selected = s_idx;
+function sync_action_combos(settings, click_combo, mid_combo, scroll_combo, state) {
+    state.syncing = true;
+    try {
+        const c_idx = Math.max(0, CLICK_ACTIONS.indexOf(settings.click_action()));
+        if (click_combo.selected !== c_idx) click_combo.selected = c_idx;
+        const m_idx = Math.max(0, MIDDLE_CLICK_ACTIONS.indexOf(settings.middle_click_action()));
+        if (mid_combo.selected !== m_idx) mid_combo.selected = m_idx;
+        const s_idx = Math.max(0, SCROLL_ACTIONS.indexOf(settings.scroll_action()));
+        if (scroll_combo.selected !== s_idx) scroll_combo.selected = s_idx;
+    } finally {
+        state.syncing = false;
+    }
 }
 
 function build_interaction_guide_group() {
@@ -106,11 +115,12 @@ export function build_clicks_page(ext_settings, settings, signals) {
         title: 'Clicks & Scroll',
         icon_name: 'input-mouse-symbolic',
     });
+    const state = { syncing: false };
 
-    const { group: action_group, click_combo, mid_combo, scroll_combo } = build_click_action_group(settings);
+    const { group: action_group, click_combo, mid_combo, scroll_combo } = build_click_action_group(settings, state);
     page.add(action_group);
 
-    const sync_actions = () => sync_action_combos(settings, click_combo, mid_combo, scroll_combo);
+    const sync_actions = () => sync_action_combos(settings, click_combo, mid_combo, scroll_combo, state);
     watch_setting_keys(ext_settings, signals, sync_actions, CLICK_KEYS);
 
     page.add(build_interaction_guide_group());

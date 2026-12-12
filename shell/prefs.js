@@ -21,6 +21,7 @@ export default class ReefPreferences extends ExtensionPreferences {
         const cleanup = () => {
             for (const [obj, sig] of signals) obj.disconnect(sig);
             signals.length = 0;
+            settings.destroy();
         };
         window.connect('close-request', () => {
             cleanup();

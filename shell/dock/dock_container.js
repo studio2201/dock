@@ -7,11 +7,11 @@ import GObject from 'gi://GObject';
 import St from 'gi://St';
 import * as Dash from 'resource:///org/gnome/shell/ui/dash.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-import * as Style from '../../core/ui/dock_style.js';
+import { safe_disconnect } from '../../core/ui/dock_style.js';
 import { AppActionsController } from './app_actions.js';
 import {
-    apply_dash_layout_and_style, bind_show_apps_button, compute_static_box,
-    is_pointer_inside_dock, position_dock_actor, run_filtered_redisplay, safe_disconnect,
+    apply_dash_layout_and_style, apply_dash_style, bind_show_apps_button, compute_static_box,
+    is_pointer_inside_dock, position_dock_actor, run_filtered_redisplay,
 } from './dock_layout.js';
 import { EdgePressureController } from './edge_pressure.js';
 import { IntellihideTracker } from './intellihide.js';
@@ -27,6 +27,11 @@ const ReefDash = GObject.registerClass(class ReefDash extends Dash.Dash {
         if (this._reef_redisplay) this._reef_redisplay(() => super._redisplay());
         else super._redisplay();
     }
+
+    _onDestroy() {
+        this._reef_redisplay = null;
+        super._onDestroy();
+    }
 });
 
 export class DockContainer {
@@ -34,21 +39,18 @@ export class DockContainer {
         this.monitor_index = monitor_index;
         this.settings = settings;
         this.extension = extension;
-        for (const k of ['_chrome_added', '_chrome_struts', '_edge_revealed', '_is_hidden', '_syncing_show_apps']) {
-            this[k] = false;
-        }
-        for (const k of ['_pos_idle_id', '_slide_target_tx', '_slide_target_ty']) this[k] = 0;
+        for (const k of ['_chrome_added', '_chrome_struts', '_edge_revealed',
+            '_is_hidden', '_syncing_show_apps', '_panel_width_set', '_needs_reposition']) this[k] = false;
+        this._pos_idle_id = 0;
+        this._slide_target_ty = 0;
         this._last_max_icon_key = '';
         this._slide_target_shown = null;
+        this._cached_static_box = null;
         this._signals = [];
         this._overview_signals = [];
         this.actor = new St.BoxLayout({
-            name: 'reef-dock',
-            style_class: 'reef-dock-container reef-dock-pill',
-            reactive: true,
-            track_hover: true,
-            clip_to_allocation: false,
-            orientation: Clutter.Orientation.HORIZONTAL,
+            name: 'reef-dock', style_class: 'reef-dock-container reef-dock-pill', reactive: true,
+            track_hover: true, clip_to_allocation: false, orientation: Clutter.Orientation.HORIZONTAL,
         });
         this.dash = new ReefDash((orig) => run_filtered_redisplay(this, orig));
         this.actor.add_child(this.dash);
@@ -59,10 +61,7 @@ export class DockContainer {
         this.apply_layout_and_style();
         this.actions = new AppActionsController(this, this.settings, this.extension);
         this.pressure = new EdgePressureController(this, this.settings);
-        this.intellihide = new IntellihideTracker(this, this.settings, () => {
-            this.actions?.sync_icons();
-            this.sync_visibility();
-        });
+        this.intellihide = new IntellihideTracker(this, this.settings, () => this.sync_visibility());
         this.intellihide.update();
     }
 
@@ -72,27 +71,17 @@ export class DockContainer {
 
     _bind_hover_and_allocation() {
         const on_hover = () => {
-            if (this.actor.hover || this.dash?.hover) this.pressure?.cancel_hide_timer();
+            if (this.actor.hover) this.pressure?.cancel_hide_timer();
             else this.pressure?.schedule_hide_check();
         };
-        const on_enter = () => {
-            this.pressure?.cancel_hide_timer();
-            return Clutter.EVENT_PROPAGATE;
+        const q_pos = () => {
+            this.invalidate_static_box();
+            this._queue_position();
         };
-        const on_leave = () => {
-            this.pressure?.schedule_hide_check();
-            return Clutter.EVENT_PROPAGATE;
-        };
-        const q_pos = () => this._queue_position();
         for (const a of [this.actor, this.dash, this.dash._dashContainer, this.dash._background]) {
             if (a) this._signals.push([a, a.connect('notify::width', q_pos)], [a, a.connect('notify::height', q_pos)]);
         }
-        this._signals.push(
-            [this.actor, this.actor.connect('notify::hover', on_hover)],
-            [this.dash, this.dash.connect('notify::hover', on_hover)],
-            [this.actor, this.actor.connect('enter-event', on_enter)],
-            [this.actor, this.actor.connect('leave-event', on_leave)],
-        );
+        this._signals.push([this.actor, this.actor.connect('notify::hover', on_hover)]);
     }
 
     _queue_position() {
@@ -123,43 +112,62 @@ export class DockContainer {
                 this.sync_visibility();
             }),
         );
-        const ov_sa = Main.overview?.dash?.showAppsButton;
+        const ov_sa = Main.overview.dash?.showAppsButton;
         if (ov_sa) this._signals.push([ov_sa, ov_sa.connect('notify::checked', () => sync_sa(ov_sa.checked))]);
+    }
+
+    _remove_chrome() {
+        if (!this._chrome_added) return;
+        try {
+            Main.layoutManager.removeChrome(this.actor);
+        } catch (err) {
+            console.debug('[reef] removeChrome:', err);
+        }
+        this._chrome_added = false;
     }
 
     _sync_chrome() {
         const want_struts = this.settings.dock_fixed() && !this.monitor?.inFullscreen;
         if (this._chrome_added && this._chrome_struts === want_struts) return;
-        if (this._chrome_added) {
-            try {
-                Main.layoutManager.removeChrome(this.actor);
-            } catch (err) {
-                console.debug('[reef] removeChrome during resync:', err);
-            }
-        }
+        this._remove_chrome();
         Main.layoutManager.addChrome(this.actor, { affectsStruts: want_struts, trackFullscreen: false });
         this._chrome_added = true;
         this._chrome_struts = want_struts;
+    }
+
+    invalidate_static_box() {
+        this._cached_static_box = null;
+        this._needs_reposition = true;
+    }
+
+    apply_style() { apply_dash_style(this); }
+
+    refresh_visibility() {
+        this._sync_chrome();
+        const extend = this.settings.extend_height();
+        this.actor.style = !extend && this.settings.dock_fixed() ? `padding-bottom: ${this.settings.dock_margin()}px;` : '';
+        this.invalidate_static_box();
+        this.pressure?.rebuild();
+        this.intellihide?.sync_tracking();
+        if (!this.intellihide?.update()) this.sync_visibility();
     }
 
     apply_layout_and_style() {
         this._sync_chrome();
         apply_dash_layout_and_style(this);
         this.pressure?.rebuild();
-        this.intellihide?.update();
+        this.intellihide?.sync_tracking();
+        if (!this.intellihide?.update()) this.sync_visibility();
     }
 
     get_static_box() {
-        return compute_static_box(this);
+        if (!this._cached_static_box) this._cached_static_box = compute_static_box(this);
+        return this._cached_static_box;
     }
 
-    is_pointer_inside() {
-        return is_pointer_inside_dock(this);
-    }
+    is_pointer_inside() { return is_pointer_inside_dock(this); }
 
-    is_menu_open() {
-        return Boolean(this.actions?.is_menu_open());
-    }
+    is_menu_open() { return Boolean(this.actions?.is_menu_open()); }
 
     reveal_from_edge() {
         this._edge_revealed = true;
@@ -168,7 +176,6 @@ export class DockContainer {
 
     EndEdgeReveal() {
         this._edge_revealed = false;
-        this.intellihide?.update();
         this.sync_visibility();
     }
 
@@ -176,9 +183,8 @@ export class DockContainer {
         const in_fs = Boolean(this.monitor?.inFullscreen && !Main.overview.visible);
         if (this.settings.dock_fixed()) this._sync_chrome();
         const fs_block = in_fs && !(this.settings.autohide_in_fullscreen() && this._edge_revealed);
-        if (this.pressure?._edge_strip) {
+        if (this.pressure?._edge_strip)
             this.pressure._edge_strip.reactive = !in_fs || this.settings.autohide_in_fullscreen();
-        }
         if (fs_block) {
             this._slide(false);
             return;
@@ -190,37 +196,39 @@ export class DockContainer {
     }
 
     _slide(show) {
-        position_dock_actor(this);
-        const { slide_dx, slide_dy } = Style.EDGE_GEOMETRY.BOTTOM;
+        if (this._slide_target_shown === show && !show && !this.actor.visible) return;
+        const transitioned = this._slide_target_shown !== show;
+        if (show && (!this.actor.visible || this._is_hidden || this._slide_target_shown === false)) {
+            this._slide_target_shown = true;
+            this.actor.show();
+        }
+        if (this._needs_reposition || !this._cached_static_box) position_dock_actor(this);
         const box = this.get_static_box();
-        const tx = show ? 0 : slide_dx * (box.width + 12);
-        const ty = show ? 0 : slide_dy * (box.height + 12);
+        const ty = show ? 0 : box.height + 12;
         const finish = () => {
             if (!this.actor || this._slide_target_shown !== show) return;
             if (!show) this.actor.hide();
-            else if (this.settings.dock_fixed()) Main.layoutManager._queueUpdateRegions();
+            else if (transitioned && this.settings.dock_fixed()) Main.layoutManager._queueUpdateRegions();
         };
-        if (this._slide_target_shown === show && this._slide_target_tx === tx && this._slide_target_ty === ty) {
-            if (this.actor.translation_x === tx && this.actor.translation_y === ty) finish();
+        if (!transitioned && this._slide_target_ty === ty) {
+            if (this.actor.translation_y === ty && !show && this.actor.visible) this.actor.hide();
             return;
         }
         this._slide_target_shown = show;
-        this._slide_target_tx = tx;
         this._slide_target_ty = ty;
         this._is_hidden = !show;
         this.actor.reactive = show;
         this.actor.remove_all_transitions();
         if (show) this.actor.show();
-        if ((!show && !this.actor.visible) || (this.actor.translation_x === tx &&
-            this.actor.translation_y === ty && this.actor.opacity === (show ? 255 : 0))) {
-            this.actor.translation_x = tx;
+        if ((!show && !this.actor.visible) ||
+            (this.actor.translation_y === ty && this.actor.opacity === (show ? 255 : 0))) {
             this.actor.translation_y = ty;
             this.actor.opacity = show ? 255 : 0;
             finish();
             return;
         }
         this.actor.ease({
-            translation_x: tx, translation_y: ty, opacity: show ? 255 : 0,
+            translation_y: ty, opacity: show ? 255 : 0,
             duration: SLIDE_DURATION_MS, mode: Clutter.AnimationMode.EASE_OUT_QUAD, onComplete: finish,
         });
     }
@@ -238,16 +246,8 @@ export class DockContainer {
             this[ctrl]?.destroy();
             this[ctrl] = null;
         }
-        if (this._chrome_added) {
-            try {
-                Main.layoutManager.removeChrome(this.actor);
-            } catch (_e) {
-                /* chrome actor already removed during teardown */
-            }
-        }
-        this._chrome_added = false;
+        this._remove_chrome();
         this.actor?.destroy();
-        this.actor = null;
-        this.dash = null;
+        for (const k of ['actor', 'dash', '_cached_static_box', 'settings', 'extension']) this[k] = null;
     }
 }

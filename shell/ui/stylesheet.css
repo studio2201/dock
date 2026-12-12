@@ -26,14 +26,12 @@
     margin: 0px 4px;
 }
 
-.reef-dock-container #dash .dash-item-container .app-well-app,
 .reef-dock-container #dash .dash-item-container .overview-tile,
 .reef-dock-container #dash .dash-item-container .show-apps {
     margin: 0px;
     padding: 4px;
 }
 
-.reef-dock-container #dash .dash-item-container .app-well-app .overview-icon,
 .reef-dock-container #dash .dash-item-container .overview-tile .overview-icon,
 .reef-dock-container #dash .dash-item-container .show-apps .overview-icon {
     margin: 0px 0px 8px 0px;
@@ -41,15 +39,10 @@
     border-radius: 12px;
 }
 
-.reef-dock-container #dash .dash-item-container .app-well-app .overview-icon,
 .reef-dock-container #dash .dash-item-container .overview-tile .overview-icon {
     background-color: transparent;
 }
 
-.reef-dock-container #dash .dash-item-container .app-well-app:hover .overview-icon,
-.reef-dock-container #dash .dash-item-container .app-well-app:focus .overview-icon,
-.reef-dock-container #dash .dash-item-container .app-well-app:active .overview-icon,
-.reef-dock-container #dash .dash-item-container .app-well-app:checked .overview-icon,
 .reef-dock-container #dash .dash-item-container .overview-tile:hover .overview-icon,
 .reef-dock-container #dash .dash-item-container .overview-tile:focus .overview-icon,
 .reef-dock-container #dash .dash-item-container .overview-tile:active .overview-icon,
@@ -57,10 +50,6 @@
     background-color: rgba(255, 255, 255, 0.14);
 }
 
-.reef-dock-container.reef-dock-light #dash .dash-item-container .app-well-app:hover .overview-icon,
-.reef-dock-container.reef-dock-light #dash .dash-item-container .app-well-app:focus .overview-icon,
-.reef-dock-container.reef-dock-light #dash .dash-item-container .app-well-app:active .overview-icon,
-.reef-dock-container.reef-dock-light #dash .dash-item-container .app-well-app:checked .overview-icon,
 .reef-dock-container.reef-dock-light #dash .dash-item-container .overview-tile:hover .overview-icon,
 .reef-dock-container.reef-dock-light #dash .dash-item-container .overview-tile:focus .overview-icon,
 .reef-dock-container.reef-dock-light #dash .dash-item-container .overview-tile:active .overview-icon,
@@ -77,20 +66,14 @@
     color: #1c1c20;
 }
 
-.reef-dock-container.reef-icon-tiles #dash .dash-item-container .app-well-app .overview-icon,
 .reef-dock-container.reef-icon-tiles #dash .dash-item-container .overview-tile .overview-icon {
     background-color: rgba(255, 255, 255, 0.08);
 }
 
-.reef-dock-container.reef-dock-light.reef-icon-tiles #dash .dash-item-container .app-well-app .overview-icon,
 .reef-dock-container.reef-dock-light.reef-icon-tiles #dash .dash-item-container .overview-tile .overview-icon {
     background-color: rgba(0, 0, 0, 0.07);
 }
 
-.reef-dock-container.reef-icon-tiles #dash .dash-item-container .app-well-app:hover .overview-icon,
-.reef-dock-container.reef-icon-tiles #dash .dash-item-container .app-well-app:focus .overview-icon,
-.reef-dock-container.reef-icon-tiles #dash .dash-item-container .app-well-app:active .overview-icon,
-.reef-dock-container.reef-icon-tiles #dash .dash-item-container .app-well-app:checked .overview-icon,
 .reef-dock-container.reef-icon-tiles #dash .dash-item-container .overview-tile:hover .overview-icon,
 .reef-dock-container.reef-icon-tiles #dash .dash-item-container .overview-tile:focus .overview-icon,
 .reef-dock-container.reef-icon-tiles #dash .dash-item-container .overview-tile:active .overview-icon,
@@ -98,10 +81,6 @@
     background-color: rgba(255, 255, 255, 0.16);
 }
 
-.reef-dock-container.reef-dock-light.reef-icon-tiles #dash .dash-item-container .app-well-app:hover .overview-icon,
-.reef-dock-container.reef-dock-light.reef-icon-tiles #dash .dash-item-container .app-well-app:focus .overview-icon,
-.reef-dock-container.reef-dock-light.reef-icon-tiles #dash .dash-item-container .app-well-app:active .overview-icon,
-.reef-dock-container.reef-dock-light.reef-icon-tiles #dash .dash-item-container .app-well-app:checked .overview-icon,
 .reef-dock-container.reef-dock-light.reef-icon-tiles #dash .dash-item-container .overview-tile:hover .overview-icon,
 .reef-dock-container.reef-dock-light.reef-icon-tiles #dash .dash-item-container .overview-tile:focus .overview-icon,
 .reef-dock-container.reef-dock-light.reef-icon-tiles #dash .dash-item-container .overview-tile:active .overview-icon,

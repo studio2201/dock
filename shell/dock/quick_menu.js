@@ -6,6 +6,7 @@ import St from 'gi://St';
 import { gettext as _ } from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
+import { safe_disconnect } from '../../core/ui/dock_style.js';
 
 export const POPUP_SIDE = St.Side.BOTTOM;
 
@@ -33,7 +34,10 @@ export class DockQuickMenu {
         this._bg_signals.push([
             this._context_menu,
             this._context_menu.connect('open-state-changed', (_m, open) => {
-                if (!open) this.dock.pressure?.schedule_hide_check();
+                if (!open) {
+                    if (this.dock._edge_revealed) this.dock.pressure?.schedule_hide_check();
+                    else this.dock.sync_visibility();
+                }
             }),
         ]);
 
@@ -60,7 +64,6 @@ export class DockQuickMenu {
         const pos_actor = anchor ?? (this.dock.dash?._showAppsIcon?.visible
             ? this.dock.dash._showAppsIcon.toggleButton
             : (this.dock.dash?._background ?? this.dock.actor));
-        this._context_menu._arrowSide = POPUP_SIDE;
         this._context_menu.removeAll();
 
         const ah_item = new PopupMenu.PopupSwitchMenuItem(_('Intelligent Auto-Hide'), !this.settings.dock_fixed());
@@ -84,25 +87,20 @@ export class DockQuickMenu {
         const prefs_item = new PopupMenu.PopupMenuItem(_('Reef Settings & About…'));
         prefs_item.connect('activate', () => {
             this._context_menu.close({ animate: true });
-            this.extension?.openPreferences?.();
+            this.extension.openPreferences();
         });
         this._context_menu.addMenuItem(prefs_item);
         this._context_menu.open({ animate: true });
-        if (pos_actor) this._context_menu._boxPointer?.setPosition(pos_actor, 0.5);
+        if (pos_actor) this._context_menu._boxPointer.setPosition(pos_actor, 0.5);
     }
 
     destroy() {
-        for (const [actor, sig] of this._bg_signals) {
-            try {
-                actor.disconnect(sig);
-            } catch (_e) {
-                /* actor signal already disconnected or actor disposed during teardown */
-            }
-        }
+        for (const [actor, sig] of this._bg_signals) safe_disconnect(actor, sig);
         this._bg_signals.length = 0;
         this._context_menu?.destroy();
         this._context_menu = null;
         this._menu_manager = null;
+        this.dock = null;
         this.settings = null;
         this.extension = null;
     }

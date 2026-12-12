@@ -7,7 +7,7 @@ import Shell from 'gi://Shell';
 import St from 'gi://St';
 import { PressureBarrier } from 'resource:///org/gnome/shell/ui/layout.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-import { EDGE_GEOMETRY, is_shared_monitor_edge, should_build_edge_strip } from '../../core/ui/dock_style.js';
+import { EDGE_GEOMETRY, is_shared_monitor_edge, safe_disconnect, should_build_edge_strip } from '../../core/ui/dock_style.js';
 
 const PRESSURE_TIMEOUT_MS = 1000;
 const AUTOHIDE_DELAY_MS = 220;
@@ -39,14 +39,16 @@ export class EdgePressureController {
         this._destroy_barrier();
         this._destroy_edge_strip();
 
-        if (this.settings.dock_fixed()) return;
+        if (this.settings.dock_fixed()) {
+            this.cancel_hide_timer();
+            return;
+        }
 
         const mon = this.dock.monitor;
         if (!mon) return;
-        const pos = this.settings.dock_position();
-        const monitors = Main.layoutManager?.monitors ?? [];
+        const monitors = Main.layoutManager.monitors;
         const req_pressure = this.settings.require_pressure_to_show();
-        const shared_edge = is_shared_monitor_edge(mon, monitors, pos);
+        const shared_edge = is_shared_monitor_edge(mon, monitors);
 
         if (req_pressure && !shared_edge) {
             try {
@@ -72,22 +74,21 @@ export class EdgePressureController {
             } catch (err) {
                 console.debug('[reef] PressureBarrier unavailable, using edge strip fallback:', err);
                 this._destroy_barrier();
-                if (!shared_edge) this._build_edge_strip(mon, pos);
+                if (!shared_edge) this._build_edge_strip(mon);
             }
         } else if (should_build_edge_strip(req_pressure, shared_edge)) {
-            this._build_edge_strip(mon, pos);
+            this._build_edge_strip(mon);
         }
     }
 
-    _build_edge_strip(mon, pos) {
+    _build_edge_strip(mon) {
         this._edge_strip = new St.Widget({
             name: 'reef-edge-strip',
             reactive: true,
             track_hover: true,
             opacity: 0,
         });
-        const edge = EDGE_GEOMETRY[pos] ?? EDGE_GEOMETRY.BOTTOM;
-        const rect = edge.strip(mon, EDGE_STRIP_THICKNESS);
+        const rect = EDGE_GEOMETRY.BOTTOM.strip(mon, EDGE_STRIP_THICKNESS);
         this._edge_strip.set_position(rect.x, rect.y);
         this._edge_strip.set_size(rect.width, rect.height);
         Main.layoutManager.addChrome(this._edge_strip, {
@@ -106,16 +107,16 @@ export class EdgePressureController {
         }
         this.cancel_hide_timer();
         this.dock.reveal_from_edge();
-        if (!this.dock.actor?.hover && !this.dock.dash?.hover) {
+        if (!this.dock.actor.hover) {
             this.schedule_hide_check(2000);
         }
     }
 
     schedule_hide_check(delay_ms = AUTOHIDE_DELAY_MS) {
         this.cancel_hide_timer();
-        if (this.settings.dock_fixed() || this.dock.actor?.hover || this.dock.dash?.hover) return;
+        if (this.settings.dock_fixed() || this.dock._is_hidden || this.dock.actor?.hover) return;
         this._hide_timeout_id = GLib.timeout_add(GLib.PRIORITY_DEFAULT, delay_ms, () => {
-            if (!this.dock || this.settings?.dock_fixed?.() || (!this.dock._edge_revealed && this.dock._is_hidden)) {
+            if (!this.dock || this.settings.dock_fixed() || this.dock._is_hidden) {
                 this._hide_timeout_id = 0;
                 return GLib.SOURCE_REMOVE;
             }
@@ -158,14 +159,8 @@ export class EdgePressureController {
             this._barrier = null;
         }
         if (this._pressure_barrier) {
-            if (this._barrier_sig > 0) {
-                try {
-                    this._pressure_barrier.disconnect(this._barrier_sig);
-                } catch (_e) {
-                    /* pressure barrier signal already disconnected */
-                }
-                this._barrier_sig = 0;
-            }
+            safe_disconnect(this._pressure_barrier, this._barrier_sig);
+            this._barrier_sig = 0;
             try {
                 this._pressure_barrier.destroy();
             } catch (_e) {
@@ -177,10 +172,8 @@ export class EdgePressureController {
 
     _destroy_edge_strip() {
         if (!this._edge_strip) return;
-        if (this._strip_sig > 0) {
-            this._edge_strip.disconnect(this._strip_sig);
-            this._strip_sig = 0;
-        }
+        safe_disconnect(this._edge_strip, this._strip_sig);
+        this._strip_sig = 0;
         try {
             Main.layoutManager.removeChrome(this._edge_strip);
         } catch (_e) {
@@ -194,5 +187,7 @@ export class EdgePressureController {
         this.cancel_hide_timer();
         this._destroy_barrier();
         this._destroy_edge_strip();
+        this.dock = null;
+        this.settings = null;
     }
 }

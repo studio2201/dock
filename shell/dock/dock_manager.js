@@ -5,9 +5,9 @@ import Gio from 'gi://Gio';
 import St from 'gi://St';
 import { ExtensionState } from 'resource:///org/gnome/shell/misc/extensionUtils.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import { safe_disconnect } from '../../core/ui/dock_style.js';
 import { ExtensionSettings } from '../ui/settings/gsettings.js';
 import { DockContainer } from './dock_container.js';
-import { safe_disconnect } from './dock_layout.js';
 
 const CONFLICTING_DOCK_UUIDS = Object.freeze([
     'ubuntu-dock@ubuntu.com',
@@ -40,9 +40,14 @@ export class DockManager {
         if (this._loading_theme) return;
         this._loading_theme = true;
         try {
-            this.unload_theme();
             const file = Gio.File.new_for_path(`${this.extension.path}/ui/stylesheet.css`);
             const theme = St.ThemeContext.get_for_stage(global.stage).get_theme();
+            if (theme && this._current_style?.equal(file) &&
+                theme.get_custom_stylesheets().some((f) => f.equal(file))) {
+                this._current_theme = theme;
+                return;
+            }
+            this.unload_theme();
             if (theme) {
                 theme.load_stylesheet(file);
                 this._current_style = file;
@@ -57,7 +62,14 @@ export class DockManager {
 
     _bind_theme_reload() {
         const ctx = St.ThemeContext.get_for_stage(global.stage);
-        this._signals.push([ctx, ctx.connect('changed', () => this.load_theme())]);
+        this._signals.push([ctx, ctx.connect('changed', () => {
+            const theme = ctx.get_theme();
+            if (this._current_style && theme?.get_custom_stylesheets().some((f) => f.equal(this._current_style))) {
+                this._current_theme = theme;
+                return;
+            }
+            this.load_theme();
+        })]);
     }
 
     unload_theme() {
@@ -78,7 +90,6 @@ export class DockManager {
 
     has_conflicting_dock_active() {
         const mgr = Main.extensionManager;
-        if (!mgr || typeof mgr.lookup !== 'function') return false;
         for (const uuid of CONFLICTING_DOCK_UUIDS) {
             const info = mgr.lookup(uuid);
             if (info && info.state === ExtensionState.ACTIVE) return true;
@@ -87,8 +98,7 @@ export class DockManager {
     }
 
     _hide_overview_dash() {
-        const overview_dash = Main.overview?.dash;
-        if (!overview_dash) return;
+        const overview_dash = Main.overview.dash;
         if (overview_dash.visible) {
             overview_dash.hide();
             this._overview_dash_hidden = true;
@@ -96,8 +106,7 @@ export class DockManager {
     }
 
     _restore_overview_dash() {
-        const overview_dash = Main.overview?.dash;
-        if (!overview_dash) return;
+        const overview_dash = Main.overview.dash;
         if (this._overview_dash_hidden && !this.has_conflicting_dock_active()) {
             overview_dash.show();
         }
@@ -108,55 +117,39 @@ export class DockManager {
         this._layout_signals.push(
             Main.layoutManager.connect('monitors-changed', () => this.rebuild_docks()),
         );
-        const mgr = Main.extensionManager;
-        if (mgr && typeof mgr.connect === 'function') {
-            this._ext_mgr_sig = mgr.connect('extension-state-changed', (_mgr, ext) => {
-                if (ext && CONFLICTING_DOCK_UUIDS.includes(ext.uuid)) {
-                    this.rebuild_docks();
-                }
-            });
-        }
+        this._ext_mgr_sig = Main.extensionManager.connect('extension-state-changed', (_mgr, ext) => {
+            if (ext && CONFLICTING_DOCK_UUIDS.includes(ext.uuid)) {
+                this.rebuild_docks();
+            }
+        });
     }
 
     _bind_settings() {
-        const rebuild_keys = ['multi-monitor'];
-        for (const k of rebuild_keys) {
-            if (this.ext_settings.settings_schema?.has_key(k)) {
-                this._signals.push([
-                    this.ext_settings,
-                    this.ext_settings.connect(`changed::${k}`, () => this.rebuild_docks()),
-                ]);
+        const bind_group = (keys, fn) => {
+            for (const k of keys) {
+                this._signals.push([this.ext_settings, this.ext_settings.connect(`changed::${k}`, fn)]);
             }
-        }
-
-        const update_keys = [
-            'dock-position', 'dock-fixed', 'intellihide', 'intellihide-mode',
+        };
+        bind_group(['multi-monitor'], () => this.rebuild_docks());
+        bind_group([
+            'background-opacity', 'show-border', 'border-width',
+            'border-radius', 'border-color-rgba', 'show-icon-background',
+        ], () => this.refresh_style());
+        bind_group([
+            'dock-fixed', 'intellihide', 'intellihide-mode',
             'require-pressure-to-show', 'pressure-threshold', 'autohide-in-fullscreen',
-            'extend-height', 'dash-max-icon-size', 'show-apps-at-top',
-            'show-show-apps-button', 'show-favorites', 'show-running',
-            'isolate-workspaces', 'background-opacity', 'show-icon-background',
-            'show-border', 'border-width', 'border-radius', 'border-color-rgba', 'dock-margin',
-        ];
-        for (const k of update_keys) {
-            if (this.ext_settings.settings_schema?.has_key(k)) {
-                this._signals.push([
-                    this.ext_settings,
-                    this.ext_settings.connect(`changed::${k}`, () => this.refresh_all()),
-                ]);
-            }
-        }
+        ], () => this.refresh_visibility());
+        bind_group([
+            'extend-height', 'dash-max-icon-size', 'show-apps-at-top', 'show-show-apps-button',
+            'show-favorites', 'show-running', 'isolate-workspaces', 'dock-margin',
+        ], () => this.refresh_all());
 
-        if (this.settings.int) {
-            this._signals.push([
-                this.settings.int,
-                this.settings.int.connect('changed::gtk-theme', () => this.refresh_all()),
-            ]);
-            if (this.settings.int.settings_schema?.has_key('color-scheme')) {
-                this._signals.push([
-                    this.settings.int,
-                    this.settings.int.connect('changed::color-scheme', () => this.refresh_all()),
-                ]);
-            }
+        const int_s = this.settings.interface_settings();
+        if (int_s) {
+            this._signals.push(
+                [int_s, int_s.connect('changed::gtk-theme', () => this.refresh_style())],
+                [int_s, int_s.connect('changed::color-scheme', () => this.refresh_style())],
+            );
         }
     }
 
@@ -167,7 +160,7 @@ export class DockManager {
             return;
         }
         this._hide_overview_dash();
-        const monitors = Main.layoutManager.monitors || [];
+        const monitors = Main.layoutManager.monitors;
         if (monitors.length === 0) return;
 
         if (this.settings.multi_monitor()) {
@@ -175,18 +168,24 @@ export class DockManager {
                 this.docks.push(new DockContainer(idx, this.settings, this.extension));
             }
         } else {
-            const primary = Main.layoutManager.primaryIndex ?? 0;
-            this.docks.push(new DockContainer(primary, this.settings, this.extension));
+            this.docks.push(new DockContainer(Main.layoutManager.primaryIndex, this.settings, this.extension));
         }
+    }
+
+    refresh_style() {
+        if (this.has_conflicting_dock_active()) return;
+        for (const dock of this.docks) dock.apply_style();
+    }
+
+    refresh_visibility() {
+        if (this.has_conflicting_dock_active()) return;
+        for (const dock of this.docks) dock.refresh_visibility();
     }
 
     refresh_all() {
         if (this.has_conflicting_dock_active()) return;
         this._hide_overview_dash();
-        for (const dock of this.docks) {
-            dock.apply_layout_and_style();
-            dock.sync_visibility();
-        }
+        for (const dock of this.docks) dock.apply_layout_and_style();
     }
 
     _destroy_docks() {
@@ -212,6 +211,7 @@ export class DockManager {
         this._destroy_docks();
         this._restore_overview_dash();
         this.unload_theme();
+        this.settings?.destroy();
         this.settings = null;
         this.ext_settings = null;
     }
