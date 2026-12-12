@@ -37,8 +37,9 @@ export class DockContainer {
         for (const k of ['_chrome_added', '_chrome_struts', '_edge_revealed', '_is_hidden', '_syncing_show_apps']) {
             this[k] = false;
         }
-        this._pos_idle_id = 0;
+        for (const k of ['_pos_idle_id', '_slide_target_tx', '_slide_target_ty']) this[k] = 0;
         this._last_max_icon_key = '';
+        this._slide_target_shown = null;
         this._signals = [];
         this._overview_signals = [];
         this.actor = new St.BoxLayout({
@@ -62,6 +63,7 @@ export class DockContainer {
             this.actions?.sync_icons();
             this.sync_visibility();
         });
+        this.intellihide.update();
     }
 
     get monitor() {
@@ -126,7 +128,7 @@ export class DockContainer {
     }
 
     _sync_chrome() {
-        const want_struts = this.settings.dock_fixed();
+        const want_struts = this.settings.dock_fixed() && !this.monitor?.inFullscreen;
         if (this._chrome_added && this._chrome_struts === want_struts) return;
         if (this._chrome_added) {
             try {
@@ -171,9 +173,13 @@ export class DockContainer {
     }
 
     sync_visibility() {
-        const fs_hide = this.monitor?.inFullscreen && !this.settings.autohide_in_fullscreen() && !Main.overview.visible;
-        if (this.pressure?._edge_strip) this.pressure._edge_strip.reactive = !fs_hide;
-        if (fs_hide) {
+        const in_fs = Boolean(this.monitor?.inFullscreen && !Main.overview.visible);
+        if (this.settings.dock_fixed()) this._sync_chrome();
+        const fs_block = in_fs && !(this.settings.autohide_in_fullscreen() && this._edge_revealed);
+        if (this.pressure?._edge_strip) {
+            this.pressure._edge_strip.reactive = !in_fs || this.settings.autohide_in_fullscreen();
+        }
+        if (fs_block) {
             this._slide(false);
             return;
         }
@@ -183,22 +189,39 @@ export class DockContainer {
         this._slide(show);
     }
 
-    _slide(visible) {
+    _slide(show) {
         position_dock_actor(this);
         const { slide_dx, slide_dy } = Style.EDGE_GEOMETRY.BOTTOM;
         const box = this.get_static_box();
-        const tx = visible ? 0 : slide_dx * (box.width + 12);
-        const ty = visible ? 0 : slide_dy * (box.height + 12);
-        if (this._is_hidden === !visible && this.actor.translation_x === tx && this.actor.translation_y === ty) return;
-        this._is_hidden = !visible;
-        this.actor.reactive = visible;
+        const tx = show ? 0 : slide_dx * (box.width + 12);
+        const ty = show ? 0 : slide_dy * (box.height + 12);
+        const finish = () => {
+            if (!this.actor || this._slide_target_shown !== show) return;
+            if (!show) this.actor.hide();
+            else if (this.settings.dock_fixed()) Main.layoutManager._queueUpdateRegions();
+        };
+        if (this._slide_target_shown === show && this._slide_target_tx === tx && this._slide_target_ty === ty) {
+            if (this.actor.translation_x === tx && this.actor.translation_y === ty) finish();
+            return;
+        }
+        this._slide_target_shown = show;
+        this._slide_target_tx = tx;
+        this._slide_target_ty = ty;
+        this._is_hidden = !show;
+        this.actor.reactive = show;
         this.actor.remove_all_transitions();
+        if (show) this.actor.show();
+        if ((!show && !this.actor.visible) || (this.actor.translation_x === tx &&
+            this.actor.translation_y === ty && this.actor.opacity === (show ? 255 : 0))) {
+            this.actor.translation_x = tx;
+            this.actor.translation_y = ty;
+            this.actor.opacity = show ? 255 : 0;
+            finish();
+            return;
+        }
         this.actor.ease({
-            translation_x: tx,
-            translation_y: ty,
-            opacity: visible ? 255 : 0,
-            duration: SLIDE_DURATION_MS,
-            mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+            translation_x: tx, translation_y: ty, opacity: show ? 255 : 0,
+            duration: SLIDE_DURATION_MS, mode: Clutter.AnimationMode.EASE_OUT_QUAD, onComplete: finish,
         });
     }
 

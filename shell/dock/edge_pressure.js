@@ -115,11 +115,21 @@ export class EdgePressureController {
         this.cancel_hide_timer();
         if (this.settings.dock_fixed() || this.dock.actor?.hover || this.dock.dash?.hover) return;
         this._hide_timeout_id = GLib.timeout_add(GLib.PRIORITY_DEFAULT, delay_ms, () => {
-            this._hide_timeout_id = 0;
-            if (!this.dock.is_pointer_inside() && !this.dock.is_menu_open()) {
-                this.dock.EndEdgeReveal();
+            if (!this.dock || this.settings?.dock_fixed?.() || (!this.dock._edge_revealed && this.dock._is_hidden)) {
+                this._hide_timeout_id = 0;
+                return GLib.SOURCE_REMOVE;
             }
-            return GLib.SOURCE_REMOVE;
+            if (!this.dock.is_pointer_inside() && !this.dock.is_menu_open()) {
+                this._hide_timeout_id = 0;
+                this.dock.EndEdgeReveal();
+                return GLib.SOURCE_REMOVE;
+            }
+            if (delay_ms !== AUTOHIDE_DELAY_MS) {
+                this._hide_timeout_id = 0;
+                this.schedule_hide_check(AUTOHIDE_DELAY_MS);
+                return GLib.SOURCE_REMOVE;
+            }
+            return GLib.SOURCE_CONTINUE;
         });
         GLib.Source.set_name_by_id(this._hide_timeout_id, '[reef] autohide-delay');
     }

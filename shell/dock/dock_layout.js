@@ -12,15 +12,10 @@ import { get_app_windows } from './app_actions.js';
 function center_base_icon(bi, target_sz) {
     if (!bi) return;
     const align = Clutter.ActorAlign.CENTER;
-    bi.x_align = align;
-    bi.y_align = align;
-    if (bi._box) {
-        bi._box.x_align = align;
-        bi._box.y_align = align;
-    }
-    if (bi._iconBin) {
-        bi._iconBin.x_align = align;
-        bi._iconBin.y_align = align;
+    for (const node of [bi, bi._box, bi._iconBin]) {
+        if (!node) continue;
+        node.x_align = align;
+        node.y_align = align;
     }
     bi.setIconSize?.(target_sz);
 }
@@ -48,10 +43,9 @@ export function bind_show_apps_button(dock) {
     if (!btn) return;
     dock._signals.push([btn, btn.connect('notify::checked', () => {
         if (dock._syncing_show_apps) return;
-        const ctrl = Main.overview?._overview?.controls;
         if (btn.checked) {
-            if (Main.overview.visible && ctrl?.shiftToState) {
-                ctrl.shiftToState(OverviewControls.ControlsState.APP_GRID);
+            if (Main.overview.visible && Main.overview.dash?.showAppsButton) {
+                Main.overview.dash.showAppsButton.checked = true;
             } else {
                 Main.overview.show(OverviewControls.ControlsState.APP_GRID);
             }
@@ -59,6 +53,22 @@ export function bind_show_apps_button(dock) {
             Main.overview.hide();
         }
     })]);
+}
+
+function patch_method(patches, obj, key, fn) {
+    patches.push([obj, key, obj[key], Object.getOwnPropertyDescriptor(obj, key)]);
+    obj[key] = fn;
+}
+
+function restore_methods(patches) {
+    for (let i = patches.length - 1; i >= 0; i -= 1) {
+        const [obj, key, orig, desc] = patches[i];
+        if (desc) Object.defineProperty(obj, key, desc);
+        else {
+            delete obj[key];
+            if (obj[key] !== orig) obj[key] = orig;
+        }
+    }
 }
 
 export function run_filtered_redisplay(dock, orig_redisplay) {
@@ -70,19 +80,19 @@ export function run_filtered_redisplay(dock, orig_redisplay) {
 
     const app_sys = dash._appSystem;
     const fav_obj = AppFavorites.getAppFavorites();
-    const orig_get_fav = fav_obj.getFavoriteMap.bind(fav_obj);
-    const orig_get_run = app_sys.get_running.bind(app_sys);
-    if (!settings.show_favorites()) fav_obj.getFavoriteMap = () => ({});
+    const patches = [];
+    if (!settings.show_favorites()) patch_method(patches, fav_obj, 'getFavoriteMap', () => ({}));
     if (!settings.show_running()) {
-        app_sys.get_running = () => [];
+        patch_method(patches, app_sys, 'get_running', () => []);
     } else if (settings.isolate_workspaces()) {
-        app_sys.get_running = () => orig_get_run().filter((app) => get_app_windows(app, true).length > 0);
+        const orig_get_run = app_sys.get_running;
+        patch_method(patches, app_sys, 'get_running',
+            () => orig_get_run.call(app_sys).filter((app) => get_app_windows(app, true).length > 0));
     }
     try {
         orig_redisplay?.();
     } finally {
-        fav_obj.getFavoriteMap = orig_get_fav;
-        app_sys.get_running = orig_get_run;
+        restore_methods(patches);
     }
 
     const align = Clutter.ActorAlign.CENTER;
@@ -90,11 +100,10 @@ export function run_filtered_redisplay(dock, orig_redisplay) {
     dash.iconSize = target_sz;
     for (const item of dash._box.get_children()) {
         if (!item) continue;
-        item.x_align = align;
-        item.y_align = align;
-        if (item.child) {
-            item.child.x_align = align;
-            item.child.y_align = align;
+        for (const n of [item, item.child]) {
+            if (!n) continue;
+            n.x_align = align;
+            n.y_align = align;
         }
         center_base_icon(item.child?._delegate?.icon, target_sz);
     }
@@ -102,6 +111,8 @@ export function run_filtered_redisplay(dock, orig_redisplay) {
     if (dash._separator) {
         dash._separator.x_align = align;
         dash._separator.y_align = align;
+        dash._separator.remove_transition?.('height');
+        dash._separator.set_height(-1);
         dash._separator.style = Style.build_separator_css(false, dash.iconSize, settings.is_dark());
     }
 
@@ -158,12 +169,12 @@ export function apply_dash_layout_and_style(dock) {
     sync_sizer_constraints(dash);
     const mon = dock.monitor;
     const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor || 1;
-    const cross_px = Math.round((settings.dash_max_icon_size() + 36) * scale);
+    const v_pad = 41;
+    const cross_px = Math.round((settings.dash_max_icon_size() + v_pad) * scale);
     const span_px = mon ? Math.round(mon.width * (extend ? 1.0 : 0.92)) : 640;
     const max_key = `${span_px}:${cross_px}:${settings.dash_max_icon_size()}`;
     if (mon && max_key !== dock._last_max_icon_key) {
         dock._last_max_icon_key = max_key;
-        dash.iconSize = 0;
         dash.setMaxSize(span_px, cross_px);
     }
 
@@ -206,9 +217,7 @@ export function compute_static_box(dock) {
 export function position_dock_actor(dock) {
     if (!dock.actor) return;
     if (!dock.settings.extend_height()) {
-        dock.actor.set_width(-1);
-        dock.dash?.set_width(-1);
-        dock.dash?._dashContainer?.set_width(-1);
+        for (const a of [dock.actor, dock.dash, dock.dash?._dashContainer]) a?.set_width?.(-1);
     }
     dock.actor.set_height(-1);
     const box = compute_static_box(dock);

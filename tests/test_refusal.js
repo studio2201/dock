@@ -126,7 +126,7 @@ function verify_boundaries_and_invariants() {
         'FOCUSED_WINDOW', 'MAXIMIZED_ONLY', '"51"', '"settings-schema": "org.gnome.shell.extensions.reef"',
         'name="dock-position"', 'name="intellihide-mode"', 'name="border-color-rgba"', 'name="dock-margin"',
         "'rgb(255,0,0)'", 'Gruvbox Amber', 'Kelp Emerald', 'Ocean Cyan', 'Coral Red',
-        'v1.7.4', 'match_preset(', 'Screen Edge &amp; Intelligent Auto-Hide',
+        'v1.7.5', 'match_preset(', 'Screen Edge &amp; Intelligent Auto-Hide',
         '"name": "Studio 2201: Reef (Dock & Panel)"', 'Sync Color Across Suite', 'sync_color_across_suite',
         'Support &amp; Community', 'Adw.ActionRow({ title: gesture, subtitle: desc })',
         'this.unload_theme()', 'load_stylesheet(file)', 'sizer.clear_constraints()',
@@ -135,10 +135,15 @@ function verify_boundaries_and_invariants() {
         'dash._background.style = Style.build_dock_background_css',
         'build_running_dot_css(', 'sync_dot(', 'center_base_icon(',
         'const inner_w = (bx_w + sa_w) > 0',
+        'this._slide_target_shown', 'this.actor.hide()', '_queueUpdateRegions()',
+        'GLib.SOURCE_CONTINUE', 'Clutter.ScrollDirection.SMOOTH', 'state.syncing',
     ];
     for (const req of reqs) assert(combined.includes(req), `Missing invariant: ${req}`);
     assert(!combined.includes('fixed_width_set') &&
         !combined.includes('fixed_height_set'), 'No nonexistent Clutter fixed_width_set');
+    assert(!combined.includes('shiftToState') && !combined.includes('dash.iconSize = 0'), 'No pre-51/broken dash shims');
+    assert(!combined.includes('sourceActor = anchor'), 'Never mutate PopupMenu.sourceActor');
+    assert(!combined.includes('fav_obj.getFavoriteMap.bind'), 'No .bind() singleton chain leak');
     assert(!combined.includes('Rust installer') && !combined.includes('cargo install'), 'No Rust CLI reference');
     for (const rel of ['shell/ui/settings/prefs_pages.js', 'shell/ui/settings/clicks_page.js']) {
         const text = read_text(GLib.build_filenamev([REPO_ROOT, rel]));

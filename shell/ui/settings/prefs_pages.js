@@ -76,7 +76,7 @@ function build_about_header_group(version_name) {
         title: 'Reef Release Version',
         subtitle: 'Zero-subprocess, zero-telemetry Wayland dock extension for GNOME Shell',
     });
-    const clean_ver = String(version_name || '1.7.4').replace(/^v/, '');
+    const clean_ver = String(version_name || '1.7.5').replace(/^v/, '');
     ver_row.add_suffix(new Gtk.Label({
         label: `v${clean_ver}`,
         valign: Gtk.Align.CENTER,
@@ -137,7 +137,7 @@ function build_support_group() {
     return support_group;
 }
 
-export function build_about_page(version_name = 'v1.7.4') {
+export function build_about_page(version_name = 'v1.7.5') {
     const page = new Adw.PreferencesPage({
         title: 'About & Support',
         icon_name: 'help-about-symbolic',

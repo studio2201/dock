@@ -62,11 +62,15 @@ export class DockManager {
 
     unload_theme() {
         if (!this._current_style) return;
+        const was_loading = this._loading_theme;
+        this._loading_theme = true;
         try {
             const theme = this._current_theme ?? St.ThemeContext.get_for_stage(global.stage).get_theme();
             theme?.unload_stylesheet(this._current_style);
         } catch (_e) {
             /* ignore stylesheet unload failure if theme context is disposed */
+        } finally {
+            this._loading_theme = was_loading;
         }
         this._current_style = null;
         this._current_theme = null;

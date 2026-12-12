@@ -2,8 +2,9 @@
 // Left-click, middle-click, and scroll-wheel application icon actions for Reef.
 
 import Clutter from 'gi://Clutter';
+import GLib from 'gi://GLib';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-import { build_running_dot_css, pick_cycle_window } from '../../core/ui/dock_style.js';
+import { build_running_dot_css, pick_cycle_window, step_scroll_delta } from '../../core/ui/dock_style.js';
 import { MAX_TRACKED_WINDOWS } from './intellihide.js';
 import { DockQuickMenu, POPUP_SIDE } from './quick_menu.js';
 
@@ -32,6 +33,8 @@ export class AppActionsController {
         this._box_signals = [];
         this._quick_menu = new DockQuickMenu(dock_container, settings, extension);
         this._last_scroll_ms = 0;
+        this._scroll_delta = 0;
+        this._scroll_reset_id = 0;
         this._bind_dash_box();
         this.sync_icons();
     }
@@ -95,6 +98,13 @@ export class AppActionsController {
         }
     }
 
+    _launch_or_activate(app_icon, app, allow_new_window) {
+        app_icon.animateLaunch?.();
+        if (allow_new_window && app.can_open_new_window()) app.open_new_window(-1);
+        else app.activate();
+        Main.overview.hide();
+    }
+
     _handle_activate(app_icon, button, orig_activate) {
         const app = app_icon.app;
         if (!app) return orig_activate(button);
@@ -108,18 +118,15 @@ export class AppActionsController {
             orig_activate(button);
             return;
         }
-        const wins = get_app_windows(app, this.settings.isolate_workspaces());
+        const iso = this.settings.isolate_workspaces();
+        const action = this.settings.click_action();
+        const wins = get_app_windows(app, iso);
         if (wins.length === 0) {
-            app_icon.animateLaunch?.();
-            app.activate();
-            Main.overview.hide();
+            this._launch_or_activate(app_icon, app, iso || action === 'launch');
             return;
         }
-        const action = this.settings.click_action();
         if (action === 'launch' && app.can_open_new_window()) {
-            app_icon.animateLaunch?.();
-            app.open_new_window(-1);
-            Main.overview.hide();
+            this._launch_or_activate(app_icon, app, true);
             return;
         }
         const focus_win = global.display?.get_focus_window?.() ?? null;
@@ -142,25 +149,48 @@ export class AppActionsController {
             target?.minimize?.();
             return;
         }
-        if (app.can_open_new_window()) {
-            app_icon.animateLaunch?.();
-            app.open_new_window(-1);
-        } else {
-            app.activate();
+        this._launch_or_activate(app_icon, app, true);
+    }
+
+    _cancel_scroll_reset() {
+        if (this._scroll_reset_id > 0) {
+            GLib.source_remove(this._scroll_reset_id);
+            this._scroll_reset_id = 0;
         }
-        Main.overview.hide();
+    }
+
+    _arm_scroll_reset() {
+        this._cancel_scroll_reset();
+        this._scroll_reset_id = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 250, () => {
+            this._scroll_reset_id = 0;
+            this._scroll_delta = 0;
+            return GLib.SOURCE_REMOVE;
+        });
+        GLib.Source.set_name_by_id(this._scroll_reset_id, '[reef] scroll-delta-reset');
     }
 
     _handle_scroll(app_icon, event) {
         const action = this.settings.scroll_action();
         if (action === 'none') return Clutter.EVENT_PROPAGATE;
         const dir = event.get_scroll_direction();
-        const up = dir === Clutter.ScrollDirection.UP || dir === Clutter.ScrollDirection.LEFT;
-        const down = dir === Clutter.ScrollDirection.DOWN || dir === Clutter.ScrollDirection.RIGHT;
-        if (!up && !down) return Clutter.EVENT_PROPAGATE;
+        let step_dir = 0;
+        if (dir === Clutter.ScrollDirection.UP || dir === Clutter.ScrollDirection.LEFT) step_dir = -1;
+        else if (dir === Clutter.ScrollDirection.DOWN || dir === Clutter.ScrollDirection.RIGHT) step_dir = 1;
+        else if (dir !== Clutter.ScrollDirection.SMOOTH) return Clutter.EVENT_PROPAGATE;
+
         const now = Date.now();
         if (now - this._last_scroll_ms < 140) return Clutter.EVENT_STOP;
+        if (dir === Clutter.ScrollDirection.SMOOTH) {
+            const [dx, dy] = event.get_scroll_delta();
+            const step = step_scroll_delta(this._scroll_delta, dx, dy);
+            this._scroll_delta = step.acc;
+            if (step.acc !== 0) this._arm_scroll_reset();
+            else this._cancel_scroll_reset();
+            step_dir = step.dir;
+            if (step_dir === 0) return Clutter.EVENT_STOP;
+        }
         this._last_scroll_ms = now;
+        const up = step_dir < 0;
 
         if (action === 'switch-workspace') {
             const wm = global.workspace_manager;
@@ -190,6 +220,7 @@ export class AppActionsController {
     }
 
     destroy() {
+        this._cancel_scroll_reset();
         const box = this.dock.dash?._box;
         if (box) {
             for (const id of this._box_signals) {

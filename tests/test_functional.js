@@ -4,12 +4,13 @@
 import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
 import {
-    boxes_overlap, evaluate_intellihide_overlap, is_candidate_window_type,
+    boxes_overlap, evaluate_intellihide_overlap, IntellihideTracker, is_candidate_window_type,
     is_maximized_or_fullscreen, MAX_TRACKED_WINDOWS,
 } from '../shell/dock/intellihide.js';
 import {
     build_dock_background_css, build_running_dot_css, build_separator_css, compute_dock_margins,
-    DOCK_EDGE_MARGIN, EDGE_GEOMETRY, is_shared_monitor_edge, pick_cycle_window, should_build_edge_strip,
+    DOCK_EDGE_MARGIN, EDGE_GEOMETRY, is_shared_monitor_edge, pick_cycle_window,
+    should_build_edge_strip, step_scroll_delta,
 } from '../core/ui/dock_style.js';
 import { SUITE_COLOR_TARGETS,
     format_rgba, is_dark_rgba, parse_rgba, sync_color_across_suite, text_color_for_css } from '../shell/ui/settings/color.js';
@@ -18,6 +19,7 @@ import {
     MIDDLE_CLICK_ACTIONS, SCROLL_ACTIONS,
 } from '../shell/ui/settings/gsettings.js';
 import { build_clicks_page } from '../shell/ui/settings/clicks_page.js';
+import { build_appearance_page } from '../shell/ui/settings/appearance_page.js';
 import {
     BORDER_PRESETS, build_about_page, make_combo_row, make_spin_row, make_switch_row,
 } from '../shell/ui/settings/prefs_pages.js';
@@ -100,17 +102,11 @@ function verify_reset_defaults(s) {
     const mock_s = new ExtensionSettings({
         settings_schema: { has_key: () => true },
         get_boolean: (k) => mock_store[k] ?? false,
-        set_boolean: (k, v) => {
-            mock_store[k] = v;
-        },
+        set_boolean: (k, v) => { mock_store[k] = v; },
         get_uint: (k) => mock_store[k] ?? 0,
-        set_uint: (k, v) => {
-            mock_store[k] = v;
-        },
+        set_uint: (k, v) => { mock_store[k] = v; },
         get_string: (k) => mock_store[k] ?? '',
-        set_string: (k, v) => {
-            mock_store[k] = v;
-        },
+        set_string: (k, v) => { mock_store[k] = v; },
     });
     mock_s.reset_defaults();
     assert(mock_s.intellihide() &&
@@ -151,29 +147,61 @@ function verify_dock_geometry(s) {
     assert(css.includes('border: 2px solid rgba(255, 0, 0, 1);') && css.includes('border-radius: 16px;'), 'pill css');
     const sep_h = build_separator_css(false, 48, true), sep_v = build_separator_css(true, 48, false);
     assert(sep_h.includes('width: 1px;') && sep_v.includes('height: 1px;'), 'separator css');
+    const [, dl_bytes] = GLib.file_get_contents(GLib.build_filenamev([REPO_ROOT, 'shell', 'dock', 'dock_layout.js']));
+    const dl_src = new TextDecoder('utf-8').decode(dl_bytes);
+    assert(dl_src.includes('const v_pad = 41;') && !dl_src.includes('border_width() * 2'), 'v_pad independent of border_width');
+    const sep_reset = dl_src.indexOf('dash._separator.set_height(-1);');
+    assert(dl_src.includes("dash._separator.remove_transition?.('height');"), 'separator clear height transition');
+    assert(sep_reset !== -1 && sep_reset < dl_src.indexOf('dash._separator.style ='), 'separator height reset');
+    let s1 = step_scroll_delta(0, 0, 0.2), s2 = step_scroll_delta(s1.acc, 0, 0.2), s3 = step_scroll_delta(s2.acc, 0, 0.2);
+    assert(s1.dir === 0 && s2.dir === 0 && s3.dir === 1 && s3.acc === 0, 'smooth scroll accumulate');
+    assert(step_scroll_delta(0, -0.6, 0.1).dir === -1 && step_scroll_delta(0.4, 0, -0.2).acc === -0.2, 'smooth axis/rev');
+    assert(step_scroll_delta(0.3, 0, 0).acc === 0, 'smooth scroll stop');
 }
 
-function verify_intellihide_geometry() {
+function verify_intellihide_geometry(s) {
     const dock_box = { x: 640, y: 1006, width: 640, height: 68 };
     const seahorse_cols = [
-        { rect: { x: 6,
-            y: 38, width: 632, height: 1036 }, visible: true, minimized: false, focused: true, app_id: 'a', maximized: false },
-        { rect: { x: 644,
-            y: 38, width: 632, height: 1036 }, visible: true, minimized: false, focused: false, app_id: 'b', maximized: false },
-        { rect: { x: 1282,
-            y: 38, width: 632, height: 1036 }, visible: true, minimized: false, focused: false, app_id: 'c', maximized: false },
+        { rect: { x: 6, y: 38, width: 632, height: 1036 }, visible: true, minimized: false, focused: true, app_id: 'a' },
+        { rect: { x: 644, y: 38, width: 632, height: 1036 }, visible: true, minimized: false, focused: false, app_id: 'b' },
+        { rect: { x: 1282, y: 38, width: 632, height: 1036 }, visible: true, minimized: false, focused: false, app_id: 'c' },
     ];
-    assert(boxes_overlap(dock_box,
-        seahorse_cols[1].rect) && !boxes_overlap(dock_box, { x: 0, y: 0, width: 100, height: 100 }), 'box overlap');
-    assert(evaluate_intellihide_overlap(dock_box,
-        seahorse_cols, 'ALL_WINDOWS', 'a') === true, 'Kelp Seahorse middle column triggers ALL_WINDOWS dodge');
-    assert(evaluate_intellihide_overlap(dock_box,
-        seahorse_cols, 'FOCUSED_WINDOW', 'a') === false, 'unfocused middle column ignored in FOCUSED_WINDOW mode');
-    assert(evaluate_intellihide_overlap(dock_box,
-        seahorse_cols, 'MAXIMIZED_ONLY', 'a') === false, 'unmaximized columns ignored in MAXIMIZED_ONLY mode');
-    assert(is_maximized_or_fullscreen({ is_maximized: () => 3 }) && MAX_TRACKED_WINDOWS === 128, 'maximized shim');
+    assert(boxes_overlap(dock_box, seahorse_cols[1].rect) &&
+        !boxes_overlap(dock_box, { x: 0, y: 0, width: 100, height: 100 }), 'box overlap');
+    assert(evaluate_intellihide_overlap(dock_box, seahorse_cols, 'ALL_WINDOWS', 'a') === true, 'ALL_WINDOWS dodge');
+    assert(evaluate_intellihide_overlap(dock_box, seahorse_cols, 'FOCUSED_WINDOW', 'a') === false, 'FOCUSED_WINDOW dodge');
+    assert(evaluate_intellihide_overlap(dock_box, seahorse_cols, 'MAXIMIZED_ONLY', 'a') === false, 'MAXIMIZED_ONLY dodge');
+    assert(!is_maximized_or_fullscreen({ is_maximized: () => true }) &&
+        is_maximized_or_fullscreen({ is_maximized: () => false, maximized_vertically: true }) &&
+        is_maximized_or_fullscreen({ maximized_horizontally: true }) &&
+        is_maximized_or_fullscreen({ is_fullscreen: () => true }) && MAX_TRACKED_WINDOWS === 128, 'mutter 51 max/fs');
     assert(is_candidate_window_type(0) &&
         is_candidate_window_type(3) && is_candidate_window_type(4) && !is_candidate_window_type(1), 'candidate window types');
+    const disp_cbs = {}, wm_cbs = {}, win_cbs = {};
+    const mk_ev = (m) => ({ connect: (sig, fn) => (m[sig] = fn, Object.keys(m).length), disconnect: () => {} });
+    const mock_win = { get_window_type: () => 0, is_skip_taskbar: () => false, ...mk_ev(win_cbs) };
+    globalThis.global = { display: mk_ev(disp_cbs), workspace_manager: mk_ev(wm_cbs), get_window_actors: () => [] };
+    let on_chg = 0, redisplays = 0;
+    try {
+        const dock = { get_static_box: () => dock_box, dash: { _queueRedisplay: () => (redisplays += 1) } };
+        const trk = new IntellihideTracker(dock, s, () => (on_chg += 1));
+        assert(on_chg === 0, 'H6 no sync on_change in constructor');
+        trk.update();
+        assert(on_chg === 1, 'H6 update triggers on_change');
+        s.set_isolate_workspaces(false);
+        wm_cbs['active-workspace-changed']();
+        assert(redisplays === 0, 'no workspace redisplay when isolated=false');
+        s.set_isolate_workspaces(true);
+        wm_cbs['active-workspace-changed']();
+        disp_cbs['window-created'](null, mock_win);
+        win_cbs['workspace-changed']();
+        win_cbs['unmanaged']();
+        assert(redisplays === 4, 'H10 workspace/window events queue redisplay');
+        trk.destroy();
+    } finally {
+        s.reset_defaults();
+        delete globalThis.global;
+    }
 }
 
 async function verify_gtk_pages(ext_settings, s) {
@@ -183,6 +211,7 @@ async function verify_gtk_pages(ext_settings, s) {
         if (Gtk.init_check()) {
             Adw.init();
             const signals = [], p1 = build_clicks_page(ext_settings, s, signals), p2 = build_about_page();
+            const p3 = build_appearance_page(ext_settings, s, signals);
             assert(p1.get_title() === 'Clicks & Scroll' && p2.get_title() === 'About & Support', 'GTK4 pages built');
             const walk_labels = (w) => {
                 if (!w) return;
@@ -191,6 +220,10 @@ async function verify_gtk_pages(ext_settings, s) {
             };
             walk_labels(p1);
             walk_labels(p2);
+            walk_labels(p3);
+            s.set_border_color_rgba('#2ec27e');
+            s.reset_defaults();
+            assert(ext_settings.get_user_value('border-color-rgba') === null, 'L15 reset defaults stays reset');
             for (const [obj, sig] of signals) obj.disconnect(sig);
         }
     } catch (e) {
@@ -214,7 +247,7 @@ async function verify_behavioral_and_gtk_suite() {
     verify_reset_defaults(s);
     verify_color_helpers();
     verify_dock_geometry(s);
-    verify_intellihide_geometry();
+    verify_intellihide_geometry(s);
     await verify_gtk_pages(ext_settings, s);
     cleanup_test_environment(tmp_dir, dst_xml);
 }

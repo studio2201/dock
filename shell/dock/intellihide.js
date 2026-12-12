@@ -25,10 +25,12 @@ export function boxes_overlap(a, b) {
 
 export function is_maximized_or_fullscreen(meta_win) {
     if (!meta_win) return false;
-    if (typeof meta_win.is_fullscreen === 'function' && meta_win.is_fullscreen()) return true;
-    if (Boolean(meta_win.fullscreen)) return true;
-    if (typeof meta_win.is_maximized === 'function') return Boolean(meta_win.is_maximized());
-    return Boolean(meta_win.maximized_horizontally || meta_win.maximized_vertically);
+    return Boolean(
+        meta_win.is_fullscreen?.() ||
+        meta_win.fullscreen ||
+        meta_win.maximized_horizontally ||
+        meta_win.maximized_vertically,
+    );
 }
 
 export function evaluate_intellihide_overlap(static_box, windows, mode = 'ALL_WINDOWS', focus_app_id = null) {
@@ -62,7 +64,12 @@ export class IntellihideTracker {
         this.overlapping = false;
 
         this._bind_compositor();
-        this.update();
+    }
+
+    _notify_workspace_redisplay() {
+        if (this.settings?.isolate_workspaces?.()) {
+            this.dock?.dash?._queueRedisplay?.();
+        }
     }
 
     _bind_compositor() {
@@ -73,6 +80,7 @@ export class IntellihideTracker {
             d.connect('notify::focus-window', () => this.update()),
             d.connect('window-created', (_disp, win) => {
                 this._track_window(win);
+                this._notify_workspace_redisplay();
                 this.queue_update();
             }),
             d.connect('grab-op-end', () => this.update()),
@@ -83,6 +91,7 @@ export class IntellihideTracker {
             this._wm_signals.push(
                 wm.connect('active-workspace-changed', () => {
                     this._sync_tracked_windows();
+                    this._notify_workspace_redisplay();
                     this.update();
                 }),
             );
@@ -116,9 +125,13 @@ export class IntellihideTracker {
             meta_win.connect('position-changed', () => this.queue_update()),
             meta_win.connect('size-changed', () => this.queue_update()),
             meta_win.connect('notify::minimized', () => this.update()),
-            meta_win.connect('workspace-changed', () => this.update()),
+            meta_win.connect('workspace-changed', () => {
+                this._notify_workspace_redisplay();
+                this.update();
+            }),
             meta_win.connect('unmanaged', () => {
                 this._untrack_window(meta_win);
+                this._notify_workspace_redisplay();
                 this.queue_update();
             }),
         ];

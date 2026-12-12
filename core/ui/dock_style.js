@@ -80,6 +80,14 @@ export function build_running_dot_css(settings, win_count) {
     return `${base} border-radius: 99px; offset-y: 0px; margin-bottom: 1px;`;
 }
 
+export function step_scroll_delta(acc, dx, dy, threshold = 0.5) {
+    const delta = Math.abs(dy) >= Math.abs(dx) ? dy : dx;
+    if (!Number.isFinite(delta) || delta === 0) return { acc: 0, dir: 0 };
+    const next = (acc * delta < 0 ? 0 : acc) + delta;
+    if (Math.abs(next) < threshold) return { acc: next, dir: 0 };
+    return { acc: 0, dir: next < 0 ? -1 : 1 };
+}
+
 export function build_separator_css(is_vertical, icon_size, is_dark) {
     const color = is_dark ? 'rgba(255, 255, 255, 0.22)' : 'rgba(0, 0, 0, 0.22)';
     const span = Math.max(16, Math.round((Number(icon_size) || 48) * 0.65));

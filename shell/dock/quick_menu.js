@@ -37,9 +37,9 @@ export class DockQuickMenu {
             }),
         ]);
 
-        const handler = (_actor, event) => {
+        const handler = (actor, event) => {
             if (event.get_button() === Clutter.BUTTON_SECONDARY) {
-                this.open();
+                this.open(actor);
                 return Clutter.EVENT_STOP;
             }
             return Clutter.EVENT_PROPAGATE;
@@ -55,12 +55,11 @@ export class DockQuickMenu {
         return Boolean(this._context_menu?.isOpen);
     }
 
-    open() {
+    open(anchor = null) {
         if (!this._context_menu) return;
-        const anchor = this.dock.dash?._showAppsIcon?.visible
+        const pos_actor = anchor ?? (this.dock.dash?._showAppsIcon?.visible
             ? this.dock.dash._showAppsIcon.toggleButton
-            : (this.dock.dash?._background ?? this.dock.actor);
-        if (anchor && this._context_menu._boxPointer) this._context_menu.sourceActor = anchor;
+            : (this.dock.dash?._background ?? this.dock.actor));
         this._context_menu._arrowSide = POPUP_SIDE;
         this._context_menu.removeAll();
 
@@ -89,6 +88,7 @@ export class DockQuickMenu {
         });
         this._context_menu.addMenuItem(prefs_item);
         this._context_menu.open({ animate: true });
+        if (pos_actor) this._context_menu._boxPointer?.setPosition(pos_actor, 0.5);
     }
 
     destroy() {
