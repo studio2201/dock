@@ -31,7 +31,7 @@ Derived from [Dash to Dock](https://github.com/ubuntu/dash-to-dock) (`micheleg/d
 
 ## Quick Install
 
-Download `reef@studio2201.github.io.shell-extension.zip` from [**GitHub Releases (`v1.7.2`)**](https://github.com/studio2201/reef/releases/latest):
+Download `reef@studio2201.github.io.shell-extension.zip` from [**GitHub Releases (`v1.7.3`)**](https://github.com/studio2201/reef/releases/latest):
 
 ```bash
 gnome-extensions install --force reef@studio2201.github.io.shell-extension.zip
@@ -53,7 +53,7 @@ gnome-extensions prefs reef@studio2201.github.io
 | **1. Dock & Behavior** | Fixed Dock vs. Intelligent Auto-Hide, Intellihide Dodge Mode (`All Windows — Kelp Friendly`, `Focused Application Windows Only`, `Maximized & Fullscreen Windows Only`), Edge Pressure toggle & threshold (`20–500 px`), Fullscreen Reveal toggle, Extend to Screen Edges (`Panel Mode`), Multi-Monitor toggle, and **Reset to Reef Defaults**. |
 | **2. Icons & Appearance** | Max Icon Size (`24–64 px`), Show Apps Button visibility & start/end placement, Pinned Favorites toggle, Running Unpinned Apps toggle, Workspace Isolation toggle, App Icon Background Tiles toggle, Background Opacity (`0–100%`), Accent Border toggle, Border Width (`0–8 px`), Corner Radius (`0–32 px`), Floating Screen-Edge Margin (`0–24 px`), Custom RGBA Color Picker, **Quick Color Presets** (*Gruvbox Amber*, *Kelp Emerald*, *Ocean Cyan*, *Coral Red*), and **Sync Color Across Suite** (`Sync Suite Color`). |
 | **3. Clicks & Scroll** | Left-Click Action (`Focus or Cycle Windows`, `Focus or Minimize`, `Launch New Window`), Middle-Click Action (`Launch New Window`, `Minimize`, `Quit Application`), Scroll Wheel Action (`Cycle Application Windows`, `Switch Active Workspace`, `Disabled`), and Quick Interaction Reference. |
-| **4. About & Support** | Release version (`v1.7.2`), `GPL-3.0-or-later` license & Dash to Dock attribution, **Star Reef on GitHub**, **Tuition, Not Coffee — Help send my daughter to college**, **Project Website**, and **Report an Issue**. |
+| **4. About & Support** | Release version (`v1.7.3`), `GPL-3.0-or-later` license & Dash to Dock attribution, **Star Reef on GitHub**, **Tuition, Not Coffee — Help send my daughter to college**, **Project Website**, and **Report an Issue**. |
 
 ---
 
