@@ -25,6 +25,7 @@ function build_click_action_group(settings, state) {
     const click_labels = [
         'Focus or Cycle Windows (Default)',
         'Focus or Minimize Window',
+        'Focus, Minimize, or Cycle',
         'Launch New Window Instance',
     ];
     const [click_row, click_combo] = make_combo_row(

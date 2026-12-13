@@ -7,7 +7,7 @@ import { INTELLIHIDE_MODES, watch_setting_keys } from './gsettings.js';
 import { make_combo_row, make_spin_row, make_switch_row } from './prefs_pages.js';
 
 const BEHAVIOR_KEYS = Object.freeze([
-    'dock-fixed', 'intellihide', 'intellihide-mode',
+    'dock-fixed', 'intellihide', 'intellihide-mode', 'drag-hover-raise',
     'require-pressure-to-show', 'pressure-threshold', 'autohide-in-fullscreen', 'extend-height', 'multi-monitor',
 ]);
 
@@ -73,7 +73,12 @@ function build_edge_group(settings, state) {
         'Show Dock on All Monitors', 'Display a Reef dock on every connected monitor',
         settings.multi_monitor(), guard((v) => settings.set_multi_monitor(v)),
     );
-    for (const r of [press_row, thresh_row, fs_row, ext_row, mm_row]) edge_group.add(r);
+    const [dhr_row, dhr_sw] = make_switch_row(
+        'Raise Window on Drag-Hover',
+        'Hover a drag over a running app icon for 500ms to raise its window',
+        settings.drag_hover_raise(), guard((v) => settings.set_drag_hover_raise(v)),
+    );
+    for (const r of [press_row, thresh_row, fs_row, ext_row, mm_row, dhr_row]) edge_group.add(r);
 
     const reset_row = new Adw.ActionRow({
         title: 'Reset to Reef Defaults (border=2, margin=6)',
@@ -88,11 +93,11 @@ function build_edge_group(settings, state) {
     reset_row.add_suffix(reset_btn);
     reset_row.activatable_widget = reset_btn;
     edge_group.add(reset_row);
-    return { group: edge_group, widgets: { press_sw, thresh_spin, fs_sw, ext_sw, mm_sw } };
+    return { group: edge_group, widgets: { press_sw, thresh_spin, fs_sw, ext_sw, mm_sw, dhr_sw } };
 }
 
 function sync_behavior_widgets(settings, widgets, state) {
-    const { fixed_sw, ih_sw, mode_combo, press_sw, thresh_spin, fs_sw, ext_sw, mm_sw } = widgets;
+    const { fixed_sw, ih_sw, mode_combo, press_sw, thresh_spin, fs_sw, ext_sw, mm_sw, dhr_sw } = widgets;
     state.syncing = true;
     try {
         if (fixed_sw.active !== settings.dock_fixed()) fixed_sw.active = settings.dock_fixed();
@@ -108,6 +113,7 @@ function sync_behavior_widgets(settings, widgets, state) {
         if (fs_sw.active !== settings.autohide_in_fullscreen()) fs_sw.active = settings.autohide_in_fullscreen();
         if (ext_sw.active !== settings.extend_height()) ext_sw.active = settings.extend_height();
         if (mm_sw.active !== settings.multi_monitor()) mm_sw.active = settings.multi_monitor();
+        if (dhr_sw.active !== settings.drag_hover_raise()) dhr_sw.active = settings.drag_hover_raise();
     } finally {
         state.syncing = false;
     }

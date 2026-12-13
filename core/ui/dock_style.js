@@ -30,6 +30,45 @@ export function pick_cycle_window(wins, focus_win, up) {
     return ordered[next_idx];
 }
 
+export function filter_app_windows(raw, isolate_workspaces, ws, max_tracked = 128) {
+    if (!Array.isArray(raw)) return [];
+    const limit = Math.min(raw.length, max_tracked);
+    const out = [];
+    for (let i = 0; i < limit; i += 1) {
+        const w = raw[i];
+        if (!w || w.is_skip_taskbar()) continue;
+        if (isolate_workspaces && ws && !w.is_on_all_workspaces() && w.get_workspace() !== ws) continue;
+        out.push(w);
+    }
+    return out;
+}
+
+export function resolve_middle_click(action, wins, focus_win) {
+    if (action === 'quit') return { type: 'quit', windows: wins, target: null };
+    if (action === 'minimize') {
+        const target = focus_win && wins.includes(focus_win) ? focus_win : wins[0];
+        return { type: 'minimize', windows: wins, target: target ?? null };
+    }
+    return { type: 'launch', windows: wins, target: null };
+}
+
+export function resolve_click_behavior(action, wins, focus_win) {
+    if (!Array.isArray(wins) || wins.length === 0) return { type: 'launch', window: null };
+    if (action === 'launch') return { type: 'launch', window: wins[0] };
+    if (!wins.includes(focus_win)) return { type: 'activate', window: wins[0] };
+    if (action === 'focus-or-minimize') return { type: 'minimize', window: focus_win };
+    if (action === 'focus-minimize-or-cycle') {
+        if (wins.length === 1) return { type: 'minimize', window: focus_win };
+        return { type: 'activate', window: pick_cycle_window(wins, focus_win, true) ?? wins[0] };
+    }
+    return { type: 'activate', window: wins[wins.length - 1] };
+}
+
+export function clamp_workspace_index(active, total, up) {
+    if (!Number.isFinite(total) || total <= 0) return 0;
+    return Math.max(0, Math.min(total - 1, (Number(active) || 0) + (up ? -1 : 1)));
+}
+
 export function is_shared_monitor_edge(mon, monitors) {
     if (!mon || !Array.isArray(monitors) || monitors.length <= 1) return false;
     for (const other of monitors) {
@@ -66,6 +105,19 @@ export function build_dock_background_css(settings) {
 
     rules.push('box-shadow: 0 4px 14px rgba(0, 0, 0, 0.32);');
     return rules.join(' ');
+}
+
+export function segmented_dot_count(win_count) {
+    const raw = Number(win_count);
+    if (!Number.isFinite(raw) || raw <= 0) return 0;
+    return Math.min(4, Math.floor(raw));
+}
+
+export function dot_css_for_accent(color_or_settings) {
+    const color = typeof color_or_settings === 'string'
+        ? color_or_settings
+        : color_or_settings.border_color_rgba();
+    return `background-color: ${color}; width: 5px; height: 5px; border-radius: 99px; margin: 0px 1.5px;`;
 }
 
 export function build_running_dot_css(color_or_settings, win_count) {

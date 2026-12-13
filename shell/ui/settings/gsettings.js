@@ -21,17 +21,19 @@ export function watch_setting_keys(ext_settings, signals, sync_fn, keys) {
 
 export const DOCK_POSITIONS = Object.freeze(['BOTTOM']);
 export const INTELLIHIDE_MODES = Object.freeze(['ALL_WINDOWS', 'FOCUSED_WINDOW', 'MAXIMIZED_ONLY']);
-export const CLICK_ACTIONS = Object.freeze(['focus-or-cycle', 'focus-or-minimize', 'launch']);
+export const CLICK_ACTIONS = Object.freeze(['focus-or-cycle', 'focus-or-minimize', 'focus-minimize-or-cycle', 'launch']);
 export const MIDDLE_CLICK_ACTIONS = Object.freeze(['launch', 'minimize', 'quit']);
 export const SCROLL_ACTIONS = Object.freeze(['cycle-windows', 'switch-workspace', 'none']);
 
 const BOOL_KEYS = Object.freeze({
     'autohide-in-fullscreen': true,
     'dock-fixed': false,
+    'drag-hover-raise': true,
     'extend-height': false,
     'intellihide': true,
     'isolate-workspaces': false,
     'multi-monitor': false,
+    'multi-window-dots': true,
     'require-pressure-to-show': true,
     'show-apps-at-top': false,
     'show-border': true,

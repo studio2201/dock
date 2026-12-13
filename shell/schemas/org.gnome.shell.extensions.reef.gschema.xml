@@ -94,7 +94,7 @@
     <key name="click-action" type="s">
       <default>'focus-or-cycle'</default>
       <summary>Left-click action on running application icon</summary>
-      <description>Behavior when left-clicking a running app: 'focus-or-cycle', 'focus-or-minimize', or 'launch'.</description>
+      <description>Behavior when left-clicking a running app: 'focus-or-cycle', 'focus-or-minimize', 'focus-minimize-or-cycle', or 'launch'.</description>
     </key>
 
     <key name="middle-click-action" type="s">
@@ -149,6 +149,18 @@
       <default>6</default>
       <summary>Floating dock screen-edge margin in pixels</summary>
       <description>Gap between the floating dock pill and the bottom screen edge in CSS pixels (0–24 px, default 6 px).</description>
+    </key>
+
+    <key name="drag-hover-raise" type="b">
+      <default>true</default>
+      <summary>Raise application window on drag-hover</summary>
+      <description>When true, hovering over a running application icon for 500ms during a drag operation raises its window so you can drop onto it.</description>
+    </key>
+
+    <key name="multi-window-dots" type="b">
+      <default>true</default>
+      <summary>Show segmented multi-window indicator dots</summary>
+      <description>When true, displays 1 to 4 discrete circular indicator dots below running application icons based on open window count.</description>
     </key>
   </schema>
 </schemalist>

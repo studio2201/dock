@@ -3,6 +3,8 @@
 
 import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
+import { resolve_click_behavior, segmented_dot_count } from '../core/ui/dock_style.js';
+import { sync_geometry_across_suite } from '../shell/ui/settings/color.js';
 const DECODER = new TextDecoder('utf-8');
 const REPO_ROOT = Gio.File.new_for_uri(import.meta.url).get_parent().get_parent().get_path();
 const BANNED_STEMS = new Set(['util',
@@ -110,7 +112,7 @@ function verify_boundaries_and_invariants() {
         'shell/ui/settings/appearance_page.js', 'shell/dock/dock_manager.js',
         'shell/dock/dock_container.js', 'shell/dock/dock_layout.js', 'shell/dock/intellihide.js',
         'shell/dock/edge_pressure.js', 'shell/dock/app_actions.js', 'shell/dock/quick_menu.js',
-        'shell/ui/stylesheet.css', 'metadata.json',
+        'shell/dock/extras/dock_dnd.js', 'shell/ui/stylesheet.css', 'metadata.json',
         'shell/schemas/org.gnome.shell.extensions.reef.gschema.xml',
     ];
     const combined = check_files.map((rel) => read_text(GLib.build_filenamev([REPO_ROOT, rel]))).join('\n');
@@ -125,22 +127,26 @@ function verify_boundaries_and_invariants() {
         'is_shared_monitor_edge', 'PressureBarrier', 'Meta.Barrier', 'ALL_WINDOWS',
         'FOCUSED_WINDOW', 'MAXIMIZED_ONLY', '"51"', '"settings-schema": "org.gnome.shell.extensions.reef"',
         'name="dock-position"', 'name="intellihide-mode"', 'name="border-color-rgba"', 'name="dock-margin"',
+        'name="drag-hover-raise"', 'name="multi-window-dots"', 'focus-minimize-or-cycle',
         "'rgb(255,0,0)'", 'Gruvbox Amber', 'Kelp Emerald', 'Ocean Cyan', 'Coral Red',
-        'v1.7.6', 'match_preset(', 'Screen Edge &amp; Intelligent Auto-Hide',
+        'v1.8.0', 'match_preset(', 'Screen Edge &amp; Intelligent Auto-Hide',
         '"name": "Studio 2201: Reef (Dock & Panel)"', 'Sync Color Across Suite', 'sync_color_across_suite',
+        'Sync Border Geometry', 'sync_geometry_across_suite',
         'Support &amp; Community', 'Adw.ActionRow({ title: gesture, subtitle: desc })',
         'this.unload_theme()', 'load_stylesheet(file)', 'sizer.clear_constraints()', 'dash._reef_sizer_bound',
         '.reef-dock-container #dash .dash-item-container .overview-tile', 'reef-icon-tiles',
         'name="show-icon-background"', 'Show App Icon Background Tiles', 'Floating Screen-Edge Margin (px)',
         'dash._background.style = Style.build_dock_background_css',
-        'build_running_dot_css(', 'sync_dot(', 'center_base_icon(',
+        'build_running_dot_css(', 'dot_css_for_accent(', 'segmented_dot_count(', 'resolve_click_behavior(',
+        'sync_dot(', 'center_base_icon(', 'DockDragHoverController', 'DND.addDragMonitor',
+        'DND.DragMotionResult.CONTINUE', 'removeDragMonitor', '[reef] drag-hover-raise', "icon.connect('destroy'",
         'const inner_w = (bx_w + sa_w) > 0',
         'this._slide_target_shown', 'this.actor.hide()', '_queueUpdateRegions()',
         'GLib.SOURCE_CONTINUE', 'Clutter.ScrollDirection.SMOOTH', 'state.syncing',
     ];
     for (const req of reqs) assert(combined.includes(req), `Missing invariant: ${req}`);
-    assert(!combined.includes('fixed_width_set') &&
-        !combined.includes('fixed_height_set'), 'No nonexistent Clutter fixed_width_set');
+    assert(!combined.includes('fixed_width_set') && !combined.includes('fixed_height_set') &&
+        !combined.includes('is_destroyed'), 'No nonexistent Clutter methods');
     assert(!combined.includes('shiftToState') && !combined.includes('dash.iconSize = 0'), 'No pre-51/broken dash shims');
     assert(!combined.includes('sourceActor = anchor'), 'Never mutate PopupMenu.sourceActor');
     assert(!combined.includes('fav_obj.getFavoriteMap.bind'), 'No .bind() singleton chain leak');
@@ -187,9 +193,19 @@ function verify_installed_layout() {
     }
 }
 
+function verify_upgrade_contracts() {
+    const w1 = { get_id: () => 1 }, w2 = { get_id: () => 2 };
+    assert(resolve_click_behavior('focus-minimize-or-cycle', null, w1).type === 'launch', 'null wins launch');
+    assert(resolve_click_behavior('focus-minimize-or-cycle', [w1], w1).type === 'minimize', 'single win minimize');
+    assert(resolve_click_behavior('focus-minimize-or-cycle', [w1, w2], w1).window === w2, 'multi win cycle');
+    assert(segmented_dot_count(null) === 0 && segmented_dot_count(-1) === 0 && segmented_dot_count(99) === 4, 'dot clamp');
+    assert(sync_geometry_across_suite(2, 16, '/nonexistent/reef/test/dir') === 0, 'geometry sync missing dir');
+}
+
 const js_files = [], dirs = [];
 walk_repo(REPO_ROOT, js_files, dirs);
 verify_page_rules_and_lint(js_files, dirs);
 verify_boundaries_and_invariants();
+verify_upgrade_contracts();
 verify_installed_layout();
 print(`OK: verified ${js_files.length} JS pages across ${dirs.length} directories against the shape ladder.`);

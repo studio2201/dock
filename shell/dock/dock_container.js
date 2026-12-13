@@ -14,6 +14,7 @@ import {
     is_pointer_inside_dock, position_dock_actor, run_filtered_redisplay,
 } from './dock_layout.js';
 import { EdgePressureController } from './edge_pressure.js';
+import { DockDragHoverController } from './extras/dock_dnd.js';
 import { IntellihideTracker } from './intellihide.js';
 
 const SLIDE_DURATION_MS = 180;
@@ -60,6 +61,7 @@ export class DockContainer {
         this._sync_chrome();
         this.apply_layout_and_style();
         this.actions = new AppActionsController(this, this.settings, this.extension);
+        this.dnd = new DockDragHoverController(this, this.settings);
         this.pressure = new EdgePressureController(this, this.settings);
         this.intellihide = new IntellihideTracker(this, this.settings, () => this.sync_visibility());
         this.intellihide.update();
@@ -242,7 +244,7 @@ export class DockContainer {
         for (const [obj, sig] of this._signals) safe_disconnect(obj, sig);
         this._overview_signals.length = 0;
         this._signals.length = 0;
-        for (const ctrl of ['pressure', 'intellihide', 'actions']) {
+        for (const ctrl of ['pressure', 'intellihide', 'actions', 'dnd']) {
             this[ctrl]?.destroy();
             this[ctrl] = null;
         }

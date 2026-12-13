@@ -4,14 +4,14 @@
 import Adw from 'gi://Adw';
 import Gdk from 'gi://Gdk';
 import Gtk from 'gi://Gtk';
-import { format_rgba, parse_rgba, sync_color_across_suite } from './color.js';
+import { format_rgba, parse_rgba, sync_color_across_suite, sync_geometry_across_suite } from './color.js';
 import { watch_setting_keys } from './gsettings.js';
 import { BORDER_PRESETS, make_combo_row, make_spin_row, make_switch_row } from './prefs_pages.js';
 
 const APPEARANCE_KEYS = Object.freeze([
     'dash-max-icon-size', 'show-show-apps-button', 'show-apps-at-top', 'show-favorites', 'show-running',
-    'isolate-workspaces', 'show-icon-background', 'background-opacity', 'show-border', 'border-width',
-    'border-radius', 'border-color-rgba', 'dock-margin',
+    'isolate-workspaces', 'multi-window-dots', 'show-icon-background', 'background-opacity', 'show-border',
+    'border-width', 'border-radius', 'border-color-rgba', 'dock-margin',
 ]);
 
 function match_preset(color) {
@@ -50,14 +50,18 @@ function build_icon_group(settings, state) {
         'Isolate Workspaces', 'Only show running applications that have windows on the active workspace',
         settings.isolate_workspaces(), guard((v) => settings.set_isolate_workspaces(v)),
     );
+    const [dots_row, dots_sw] = make_switch_row(
+        'Segmented Multi-Window Dots', 'Display 1 to 4 discrete circular indicator dots below running app icons',
+        settings.multi_window_dots(), guard((v) => settings.set_multi_window_dots(v)),
+    );
     const [tile_row, tile_sw] = make_switch_row(
         'Show App Icon Background Tiles', 'Draw a rounded tile behind each application icon at rest',
         settings.show_icon_background(), guard((v) => settings.set_show_icon_background(v)),
     );
-    for (const r of [size_row, apps_row, top_row, fav_row, run_row, iso_row, tile_row]) icon_group.add(r);
+    for (const r of [size_row, apps_row, top_row, fav_row, run_row, iso_row, dots_row, tile_row]) icon_group.add(r);
     return {
         group: icon_group,
-        widgets: { size_spin, apps_sw, top_sw, fav_sw, run_sw, iso_sw, tile_sw },
+        widgets: { size_spin, apps_sw, top_sw, fav_sw, run_sw, iso_sw, dots_sw, tile_sw },
     };
 }
 
@@ -104,6 +108,34 @@ function build_color_rows(settings, state) {
     };
 }
 
+function build_suite_sync_rows(settings, colors) {
+    const sync_row = new Adw.ActionRow({
+        title: 'Sync Color Across Suite',
+        subtitle: 'Apply this accent border color to all installed Studio 2201 extensions (Coral, Kelp, Reef, Seabed, Shoal)',
+    });
+    const sync_btn = new Gtk.Button({ label: 'Sync Suite Color', valign: Gtk.Align.CENTER, css_classes: ['pill'] });
+    colors.set_pick(() => sync_btn.set_label('Sync Suite Color'));
+    sync_btn.connect('clicked', () => {
+        const count = sync_color_across_suite(settings.border_color_rgba());
+        sync_btn.set_label(`Synced (${count})`);
+    });
+    sync_row.add_suffix(sync_btn);
+    sync_row.activatable_widget = sync_btn;
+
+    const geo_row = new Adw.ActionRow({
+        title: 'Sync Border Geometry',
+        subtitle: 'Apply border width and corner radius across Studio 2201 extensions (Coral, Kelp, Reef, Seabed)',
+    });
+    const geo_btn = new Gtk.Button({ label: 'Sync Border Geometry', valign: Gtk.Align.CENTER, css_classes: ['pill'] });
+    geo_btn.connect('clicked', () => {
+        const count = sync_geometry_across_suite(settings.border_width(), settings.border_radius());
+        geo_btn.set_label(`Synced (${count})`);
+    });
+    geo_row.add_suffix(geo_btn);
+    geo_row.activatable_widget = geo_btn;
+    return { sync_row, geo_row, reset_geo: () => geo_btn.set_label('Sync Border Geometry') };
+}
+
 function build_style_group(settings, state) {
     const style_group = new Adw.PreferencesGroup({
         title: 'Dock Pill Styling &amp; Color Presets',
@@ -121,33 +153,28 @@ function build_style_group(settings, state) {
         settings.show_border(), guard((v) => settings.set_show_border(v)),
     );
     const colors = build_color_rows(settings, state);
-    const sync_row = new Adw.ActionRow({
-        title: 'Sync Color Across Suite',
-        subtitle: 'Apply this accent border color to all installed Studio 2201 extensions (Coral, Kelp, Reef, Seabed, Shoal)',
-    });
-    const sync_btn = new Gtk.Button({ label: 'Sync Suite Color', valign: Gtk.Align.CENTER, css_classes: ['pill'] });
-    colors.set_pick(() => sync_btn.set_label('Sync Suite Color'));
-    sync_btn.connect('clicked', () => {
-        const count = sync_color_across_suite(settings.border_color_rgba());
-        sync_btn.set_label(`Synced (${count})`);
-    });
-    sync_row.add_suffix(sync_btn);
-    sync_row.activatable_widget = sync_btn;
+    const { sync_row, geo_row, reset_geo } = build_suite_sync_rows(settings, colors);
 
     const [bw_row, bw_spin] = make_spin_row(
         'Border Width (px)', 'Thickness of the dock border ring (0–8 px, default 2 px)',
-        settings.border_width(), 0, 8, 1, guard((v) => settings.set_border_width(v)),
+        settings.border_width(), 0, 8, 1, guard((v) => {
+            settings.set_border_width(v);
+            reset_geo();
+        }),
     );
     const [br_row, br_spin] = make_spin_row(
         'Border Corner Radius (px)', 'Corner rounding of the floating dock pill (0–32 px)',
-        settings.border_radius(), 0, 32, 2, guard((v) => settings.set_border_radius(v)),
+        settings.border_radius(), 0, 32, 2, guard((v) => {
+            settings.set_border_radius(v);
+            reset_geo();
+        }),
     );
     const [mg_row, mg_spin] = make_spin_row(
         'Floating Screen-Edge Margin (px)',
             'Gap between the floating dock pill and the bottom screen edge (0–24 px, default 6 px)',
         settings.dock_margin(), 0, 24, 1, guard((v) => settings.set_dock_margin(v)),
     );
-    for (const r of [op_row, bdr_row, ...colors.rows, sync_row, bw_row, br_row, mg_row]) style_group.add(r);
+    for (const r of [op_row, bdr_row, ...colors.rows, sync_row, bw_row, br_row, geo_row, mg_row]) style_group.add(r);
     return {
         group: style_group,
         widgets: { op_spin, bdr_sw, ...colors.widgets, bw_spin, br_spin, mg_spin },
@@ -155,7 +182,7 @@ function build_style_group(settings, state) {
 }
 
 function sync_appearance_widgets(settings, widgets, state) {
-    const { size_spin, apps_sw, top_sw, fav_sw, run_sw, iso_sw, tile_sw } = widgets;
+    const { size_spin, apps_sw, top_sw, fav_sw, run_sw, iso_sw, dots_sw, tile_sw } = widgets;
     const { op_spin, bdr_sw, bw_spin, br_spin, mg_spin, color_btn, preset_combo } = widgets;
     state.syncing = true;
     try {
@@ -167,6 +194,7 @@ function sync_appearance_widgets(settings, widgets, state) {
         if (fav_sw.active !== settings.show_favorites()) fav_sw.active = settings.show_favorites();
         if (run_sw.active !== settings.show_running()) run_sw.active = settings.show_running();
         if (iso_sw.active !== settings.isolate_workspaces()) iso_sw.active = settings.isolate_workspaces();
+        if (dots_sw.active !== settings.multi_window_dots()) dots_sw.active = settings.multi_window_dots();
         if (tile_sw.active !== settings.show_icon_background()) tile_sw.active = settings.show_icon_background();
         if (op_spin.get_value_as_int() !== settings.background_opacity()) {
             op_spin.set_value(settings.background_opacity());

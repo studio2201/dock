@@ -133,7 +133,7 @@ export class DockManager {
         bind_group(['multi-monitor'], () => this.rebuild_docks());
         bind_group([
             'background-opacity', 'show-border', 'border-width',
-            'border-radius', 'border-color-rgba', 'show-icon-background',
+            'border-radius', 'border-color-rgba', 'show-icon-background', 'multi-window-dots',
         ], () => this.refresh_style());
         bind_group([
             'dock-fixed', 'intellihide', 'intellihide-mode',
