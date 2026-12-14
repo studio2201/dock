@@ -21,14 +21,14 @@ function center_base_icon(bi, target_sz) {
 }
 
 function sync_sizer_constraints(dash) {
-    if (!dash || dash._reef_sizer_bound) return;
+    if (!dash || dash._dock_sizer_bound) return;
     const sizer = dash._background.get_first_child();
     const dc = dash._dashContainer;
     if (!sizer || !dc) return;
     sizer.clear_constraints();
     sizer.add_constraint(new Clutter.BindConstraint({ source: dc, coordinate: Clutter.BindCoordinate.HEIGHT }));
     sizer.add_constraint(new Clutter.BindConstraint({ source: dc, coordinate: Clutter.BindCoordinate.WIDTH }));
-    dash._reef_sizer_bound = true;
+    dash._dock_sizer_bound = true;
 }
 
 function reset_pill_sizing(dock) {
@@ -132,8 +132,8 @@ export function apply_dash_style(dock) {
     const extend = settings.extend_height();
     const tiles = settings.show_icon_background();
     const light = !settings.is_dark();
-    actor.style_class = `reef-dock-container ${extend ? 'reef-dock-panel' : 'reef-dock-pill'}` +
-        `${tiles ? ' reef-icon-tiles' : ''}${light ? ' reef-dock-light' : ''}`;
+    actor.style_class = `dock-dock-container ${extend ? 'dock-dock-panel' : 'dock-dock-pill'}` +
+        `${tiles ? ' dock-icon-tiles' : ''}${light ? ' dock-dock-light' : ''}`;
     actor.style = !extend && settings.dock_fixed() ? `padding-bottom: ${settings.dock_margin()}px;` : '';
     if (dash._background) dash._background.style = Style.build_dock_background_css(settings);
     if (dash._separator) dash._separator.style = Style.build_separator_css(dash.iconSize, !light);

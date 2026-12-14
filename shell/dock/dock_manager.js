@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Multi-monitor Reef dock coordinator, Overview Dash controller, and Ubuntu Dock coexistence.
+// Multi-monitor Dock dock coordinator, Overview Dash controller, and Ubuntu Dock coexistence.
 
 import Gio from 'gi://Gio';
 import St from 'gi://St';

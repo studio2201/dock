@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<schemalist gettext-domain="reef@studio2201.github.io">
-  <schema id="org.gnome.shell.extensions.reef" path="/org/gnome/shell/extensions/reef/">
+<schemalist gettext-domain="dock@studio2201.github.io">
+  <schema id="org.gnome.shell.extensions.dock" path="/org/gnome/shell/extensions/dock/">
     <key name="dock-position" type="s">
       <default>'BOTTOM'</default>
-      <summary>Screen edge position of the Reef dock</summary>
+      <summary>Screen edge position of the Dock dock</summary>
       <description>Screen edge where the dock is anchored ('BOTTOM').</description>
     </key>
 
@@ -22,7 +22,7 @@
     <key name="intellihide-mode" type="s">
       <default>'ALL_WINDOWS'</default>
       <summary>Intellihide window overlap mode</summary>
-      <description>Which windows trigger intellihide: 'ALL_WINDOWS' (Kelp friendly), 'FOCUSED_WINDOW', or 'MAXIMIZED_ONLY'.</description>
+      <description>Which windows trigger intellihide: 'ALL_WINDOWS' (Tile friendly), 'FOCUSED_WINDOW', or 'MAXIMIZED_ONLY'.</description>
     </key>
 
     <key name="require-pressure-to-show" type="b">
@@ -51,8 +51,8 @@
 
     <key name="multi-monitor" type="b">
       <default>false</default>
-      <summary>Show Reef dock on all connected monitors</summary>
-      <description>When true, creates a Reef dock instance on every monitor instead of only the primary monitor.</description>
+      <summary>Show Dock dock on all connected monitors</summary>
+      <description>When true, creates a Dock dock instance on every monitor instead of only the primary monitor.</description>
     </key>
 
     <key name="dash-max-icon-size" type="u">
@@ -124,13 +124,13 @@
     <key name="show-border" type="b">
       <default>true</default>
       <summary>Show accent border around the dock pill</summary>
-      <description>When true, draws a high-contrast border ring around the Reef dock matching Kelp.</description>
+      <description>When true, draws a high-contrast border ring around the Dock dock matching Tile.</description>
     </key>
 
     <key name="border-width" type="u">
       <default>2</default>
       <summary>Dock border width in pixels</summary>
-      <description>Thickness of the dock border in CSS pixels (0–8 px, default 2 px matching Kelp).</description>
+      <description>Thickness of the dock border in CSS pixels (0–8 px, default 2 px matching Tile).</description>
     </key>
 
     <key name="border-radius" type="u">
@@ -142,7 +142,7 @@
     <key name="border-color-rgba" type="s">
       <default>'rgb(255,0,0)'</default>
       <summary>Dock accent border color</summary>
-      <description>CSS RGB/RGBA string for the dock border ring (default Coral Red matching Kelp).</description>
+      <description>CSS RGB/RGBA string for the dock border ring (default Grid Red matching Tile).</description>
     </key>
 
     <key name="dock-margin" type="u">

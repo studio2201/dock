@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Pure window-dodge overlap evaluator and active-workspace geometry tracker for Reef.
+// Pure window-dodge overlap evaluator and active-workspace geometry tracker for Dock.
 
 import GLib from 'gi://GLib';
 import { safe_disconnect } from '../../core/ui/dock_style.js';
@@ -121,7 +121,7 @@ export class IntellihideTracker {
             this.update();
             return GLib.SOURCE_REMOVE;
         });
-        GLib.Source.set_name_by_id(this._idle_id, '[reef] intellihide-coalesce');
+        GLib.Source.set_name_by_id(this._idle_id, '[dock] intellihide-coalesce');
     }
 
     _cancel_queued_update() {

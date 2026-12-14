@@ -24,19 +24,19 @@ const REPO_ROOT = Gio.File.new_for_uri(import.meta.url).get_parent().get_parent(
 function assert(cond, msg) { if (!cond) throw new Error(`Verification failed: ${msg}`); }
 const read_src = (r) => new TextDecoder('utf-8').decode(GLib.file_get_contents(GLib.build_filenamev([REPO_ROOT, ...r]))[1]);
 function prepare_test_environment() {
-    const tmp_dir = GLib.dir_make_tmp('reef-verify-XXXXXX'), xml = 'org.gnome.shell.extensions.reef.gschema.xml';
+    const tmp_dir = GLib.dir_make_tmp('dock-verify-XXXXXX'), xml = 'org.gnome.shell.extensions.dock.gschema.xml';
     const dst_xml = Gio.File.new_for_path(GLib.build_filenamev([tmp_dir, xml]));
     Gio.File.new_for_path(GLib.build_filenamev([REPO_ROOT, 'shell', 'schemas', xml])).copy(
         dst_xml, Gio.FileCopyFlags.OVERWRITE, null, null);
     assert(Gio.Subprocess.new(['glib-compile-schemas', tmp_dir], Gio.SubprocessFlags.NONE).wait_check(null), 'schemas');
     const src = Gio.SettingsSchemaSource.new_from_directory(tmp_dir, Gio.SettingsSchemaSource.get_default(), false);
     const mem_backend = Gio.memory_settings_backend_new();
-    const schema = src.lookup('org.gnome.shell.extensions.reef', true);
+    const schema = src.lookup('org.gnome.shell.extensions.dock', true);
     const ext_settings = new Gio.Settings({ settings_schema: schema, backend: mem_backend });
     return { tmp_dir, dst_xml, ext_settings, mem_backend, settings: new ExtensionSettings(ext_settings) };
 }
 function verify_suite_color_sync(s, _ext, tmp_dir, mem_backend) {
-    const suite_dir = GLib.build_filenamev([tmp_dir, 'reef@studio2201.github.io', 'schemas']);
+    const suite_dir = GLib.build_filenamev([tmp_dir, 'dock@studio2201.github.io', 'schemas']);
     const suite_comp = GLib.build_filenamev([suite_dir, 'gschemas.compiled']);
     GLib.mkdir_with_parents(suite_dir, 0o755);
     Gio.File.new_for_path(GLib.build_filenamev([tmp_dir, 'gschemas.compiled'])).copy(
@@ -47,7 +47,7 @@ function verify_suite_color_sync(s, _ext, tmp_dir, mem_backend) {
         s.border_radius() === 20 && sync_geometry_across_suite(99, 99, tmp_dir, mem_backend) === 1 &&
         s.border_width() === 8 && s.border_radius() === 32, 'suite geometry sync & clamp');
     s.reset_defaults();
-    for (const p of [suite_comp, suite_dir, GLib.build_filenamev([tmp_dir, 'reef@studio2201.github.io'])])
+    for (const p of [suite_comp, suite_dir, GLib.build_filenamev([tmp_dir, 'dock@studio2201.github.io'])])
         Gio.File.new_for_path(p).delete(null);
 }
 function verify_default_settings(s) {
@@ -125,7 +125,7 @@ function verify_dock_geometry(s) {
         sep_reset < dl_src.indexOf('dash._separator.style ='), 'separator clear height transition & reset');
     const aa_src = read_src(['shell', 'dock', 'app_actions.js']);
     assert(aa_src.split('app_icon._menu?.destroy()').length >= 3 && aa_src.includes('delete app_icon.activate;') &&
-        !aa_src.includes('child-added') && aa_src.includes('_reef_dots'), 'AppMenu cleanup & segmented dots');
+        !aa_src.includes('child-added') && aa_src.includes('_dock_dots'), 'AppMenu cleanup & segmented dots');
     const ep = read_src(['shell', 'dock', 'edge_pressure.js']), dc = read_src(['shell', 'dock', 'dock_container.js']);
     const dm = read_src(['shell', 'dock', 'dock_manager.js']), slide = dc.slice(dc.indexOf('_slide(show)'));
     const style = dl_src.slice(dl_src.indexOf('export function apply_dash_style'),
@@ -144,14 +144,14 @@ function verify_intellihide_geometry() {
     const dock_box = { x: 640, y: 1006, width: 640, height: 68 };
     const mk = (x, focused, app_id) => ({ rect: { x, y: 38, width: 632, height: 1036 },
         visible: true, minimized: false, focused, app_id });
-    const seahorse_cols = [mk(6, true, 'a'), mk(644, false, 'b'), mk(1282, false, 'c')];
+    const strip_cols = [mk(6, true, 'a'), mk(644, false, 'b'), mk(1282, false, 'c')];
     const dnd_src = read_src(['shell', 'dock', 'extras', 'dock_dnd.js']);
     assert(dnd_src.includes('DND.addDragMonitor') && dnd_src.includes('DND.DragMotionResult.CONTINUE') &&
-        dnd_src.includes('removeDragMonitor') && dnd_src.includes('[reef] drag-hover-raise'), 'dock_dnd');
-    assert(boxes_overlap(dock_box, seahorse_cols[1].rect) && !boxes_overlap(dock_box, { x: 0, y: 0, width: 99, height: 99 }) &&
-        evaluate_intellihide_overlap(dock_box, seahorse_cols, 'ALL_WINDOWS', 'a') === true &&
-        evaluate_intellihide_overlap(dock_box, seahorse_cols, 'FOCUSED_WINDOW', 'a') === false &&
-        evaluate_intellihide_overlap(dock_box, seahorse_cols, 'MAXIMIZED_ONLY', 'a') === false, 'overlap & dodge modes');
+        dnd_src.includes('removeDragMonitor') && dnd_src.includes('[dock] drag-hover-raise'), 'dock_dnd');
+    assert(boxes_overlap(dock_box, strip_cols[1].rect) && !boxes_overlap(dock_box, { x: 0, y: 0, width: 99, height: 99 }) &&
+        evaluate_intellihide_overlap(dock_box, strip_cols, 'ALL_WINDOWS', 'a') === true &&
+        evaluate_intellihide_overlap(dock_box, strip_cols, 'FOCUSED_WINDOW', 'a') === false &&
+        evaluate_intellihide_overlap(dock_box, strip_cols, 'MAXIMIZED_ONLY', 'a') === false, 'overlap & dodge modes');
     assert(!is_maximized_or_fullscreen({ is_maximized: () => true }) &&
         is_maximized_or_fullscreen({ is_maximized: () => false, maximized_vertically: true }) &&
         is_maximized_or_fullscreen({ maximized_horizontally: true }) && is_maximized_or_fullscreen({ fullscreen: true }) &&

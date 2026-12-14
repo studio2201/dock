@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Wayland Meta.Barrier + PressureBarrier edge reveal and named auto-hide dwell timer for Reef.
+// Wayland Meta.Barrier + PressureBarrier edge reveal and named auto-hide dwell timer for Dock.
 
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
@@ -72,7 +72,7 @@ export class EdgePressureController {
                 });
                 this._pressure_barrier.addBarrier(this._barrier);
             } catch (err) {
-                console.debug('[reef] PressureBarrier unavailable, using edge strip fallback:', err);
+                console.debug('[dock] PressureBarrier unavailable, using edge strip fallback:', err);
                 this._destroy_barrier();
                 if (!shared_edge) this._build_edge_strip(mon);
             }
@@ -83,7 +83,7 @@ export class EdgePressureController {
 
     _build_edge_strip(mon) {
         this._edge_strip = new St.Widget({
-            name: 'reef-edge-strip',
+            name: 'dock-edge-strip',
             reactive: true,
             track_hover: true,
             opacity: 0,
@@ -133,7 +133,7 @@ export class EdgePressureController {
             }
             return GLib.SOURCE_CONTINUE;
         });
-        GLib.Source.set_name_by_id(this._hide_timeout_id, '[reef] autohide-delay');
+        GLib.Source.set_name_by_id(this._hide_timeout_id, '[dock] autohide-delay');
     }
 
     cancel_hide_timer() {

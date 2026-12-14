@@ -1,8 +1,8 @@
-# AGENTS.md — Reef Architectural Invariants & Engineering Standards
+# AGENTS.md — Dock Architectural Invariants & Engineering Standards
 
 ## 1. Global Engineering Philosophy
 
-Reef (`reef@studio2201.github.io`) is built on four uncompromising engineering pillars:
+Dock (`dock@studio2201.github.io`) is built on four uncompromising engineering pillars:
 
 1. **Linus Torvalds' "Good Taste"**: Eliminate special-case branching through clean data representation (immutable frozen enums, pure rectangle overlap predicates, and unified horizontal/vertical dock axis transforms).
 2. **UNIX Philosophy**: Each module ("page") does one thing well, composes cleanly via explicit imports, and avoids hidden global state.
@@ -43,8 +43,8 @@ Reef (`reef@studio2201.github.io`) is built on four uncompromising engineering p
 
 ### GNOME Shell Extension (`shell/` + `core/` — 16 JS pages across 2 domain trees; 18 total with `tests/`)
 - **Root Entrypoints**:
-  - [`shell/extension.js`](shell/extension.js): `ReefExtension extends Extension` EGO lifecycle entrypoint.
-  - [`shell/prefs.js`](shell/prefs.js): `ReefPreferences extends ExtensionPreferences` 4-tab GTK4 / Libadwaita preferences UI.
+  - [`shell/extension.js`](shell/extension.js): `DockExtension extends Extension` EGO lifecycle entrypoint.
+  - [`shell/prefs.js`](shell/prefs.js): `DockPreferences extends ExtensionPreferences` 4-tab GTK4 / Libadwaita preferences UI.
 - **Dock Engine (`shell/dock/` — 7 pages)**:
   - [`dock_manager.js`](shell/dock/dock_manager.js): Multi-monitor dock lifecycle coordinator, overview dash restoration, and Ubuntu Dock / Dash to Dock safe coexistence.
   - [`dock_container.js`](shell/dock/dock_container.js): Screen-edge dock chrome actor (`St.BoxLayout` + native `Dash.Dash`), workspace strut management, visibility state machine, and slide animations.

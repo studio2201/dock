@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Multi-tab GTK4 / Libadwaita preferences UI for Reef dock behavior, appearance, and actions.
+// Multi-tab GTK4 / Libadwaita preferences UI for Dock dock behavior, appearance, and actions.
 
 import { ExtensionPreferences } from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 import { build_appearance_page } from './ui/settings/appearance_page.js';
@@ -8,7 +8,7 @@ import { build_clicks_page } from './ui/settings/clicks_page.js';
 import { ExtensionSettings } from './ui/settings/gsettings.js';
 import { build_about_page } from './ui/settings/prefs_pages.js';
 
-export default class ReefPreferences extends ExtensionPreferences {
+export default class DockPreferences extends ExtensionPreferences {
     fillPreferencesWindow(window) {
         const ext_settings = this.getSettings();
         const settings = new ExtensionSettings(ext_settings);

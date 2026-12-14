@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Drag-and-drop hover-to-raise window controller for Reef dock application icons.
+// Drag-and-drop hover-to-raise window controller for Dock dock application icons.
 
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
@@ -126,7 +126,7 @@ export class DockDragHoverController {
             this._raise_icon_window(icon);
             return GLib.SOURCE_REMOVE;
         });
-        GLib.Source.set_name_by_id(this._dwell_id, '[reef] drag-hover-raise');
+        GLib.Source.set_name_by_id(this._dwell_id, '[dock] drag-hover-raise');
     }
 
     _raise_icon_window(icon) {

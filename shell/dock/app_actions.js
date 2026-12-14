@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Left-click, middle-click, and scroll-wheel application icon actions for Reef.
+// Left-click, middle-click, and scroll-wheel application icon actions for Dock.
 
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
@@ -40,10 +40,10 @@ export class AppActionsController {
         return false;
     }
 
-    _ensure_reef_dots(app_icon, dot_css) {
+    _ensure_dock_dots(app_icon, dot_css) {
         const parent = app_icon._dot?.get_parent();
         if (!parent) return null;
-        if (!app_icon._reef_dots) {
+        if (!app_icon._dock_dots) {
             const box = new St.BoxLayout({
                 reactive: false, x_expand: true, y_expand: true, style: 'margin-bottom: 1px;',
                 x_align: Clutter.ActorAlign.CENTER, y_align: Clutter.ActorAlign.END,
@@ -52,13 +52,13 @@ export class AppActionsController {
                 box.add_child(new St.Widget({ reactive: false, visible: false, style: dot_css }));
             }
             parent.add_child(box);
-            app_icon._reef_dots = box;
+            app_icon._dock_dots = box;
             box._accent_css = dot_css;
-        } else if (app_icon._reef_dots._accent_css !== dot_css) {
-            for (const dot of app_icon._reef_dots.get_children()) dot.style = dot_css;
-            app_icon._reef_dots._accent_css = dot_css;
+        } else if (app_icon._dock_dots._accent_css !== dot_css) {
+            for (const dot of app_icon._dock_dots.get_children()) dot.style = dot_css;
+            app_icon._dock_dots._accent_css = dot_css;
         }
-        return app_icon._reef_dots;
+        return app_icon._dock_dots;
     }
 
     sync_dot(app_icon, iso = this.settings.isolate_workspaces(),
@@ -69,7 +69,7 @@ export class AppActionsController {
         const count = segmented_dot_count(wins.length);
         if (multi && count > 0) {
             app_icon._dot.visible = false;
-            const box = this._ensure_reef_dots(app_icon, dot_css_for_accent(dot_color));
+            const box = this._ensure_dock_dots(app_icon, dot_css_for_accent(dot_color));
             if (box) {
                 const dots = box.get_children();
                 for (let i = 0; i < dots.length; i += 1) dots[i].visible = i < count;
@@ -77,9 +77,9 @@ export class AppActionsController {
             }
             return;
         }
-        if (!multi) app_icon._reef_dots?.destroy();
-        if (!multi) app_icon._reef_dots = null;
-        else if (app_icon._reef_dots) app_icon._reef_dots.visible = false;
+        if (!multi) app_icon._dock_dots?.destroy();
+        if (!multi) app_icon._dock_dots = null;
+        else if (app_icon._dock_dots) app_icon._dock_dots.visible = false;
         const next_css = build_running_dot_css(dot_color, wins.length);
         if (app_icon._dot.style !== next_css) app_icon._dot.style = next_css;
         app_icon._dot.translation_y = 0;
@@ -104,7 +104,7 @@ export class AppActionsController {
         const destroy_sig = app_icon.connect('destroy', () => {
             app_icon._menu?.destroy();
             app_icon._menu = null;
-            app_icon._reef_dots = null;
+            app_icon._dock_dots = null;
             this._icon_hooks.delete(app_icon);
         });
         this._icon_hooks.set(app_icon, { scroll_sig, menu_sig, destroy_sig });
@@ -182,7 +182,7 @@ export class AppActionsController {
             this._scroll_delta = 0;
             return GLib.SOURCE_REMOVE;
         });
-        GLib.Source.set_name_by_id(this._scroll_reset_id, '[reef] scroll-delta-reset');
+        GLib.Source.set_name_by_id(this._scroll_reset_id, '[dock] scroll-delta-reset');
     }
 
     _handle_scroll(app_icon, event) {
@@ -223,8 +223,8 @@ export class AppActionsController {
         try {
             delete app_icon.activate;
             delete app_icon._updateRunningStyle;
-            app_icon._reef_dots?.destroy();
-            app_icon._reef_dots = null;
+            app_icon._dock_dots?.destroy();
+            app_icon._dock_dots = null;
             if (app_icon._dot) app_icon._dot.style = '';
             if (app_icon._dot) app_icon._updateRunningStyle?.();
             for (const sig of [hook.scroll_sig, hook.menu_sig, hook.destroy_sig]) safe_disconnect(app_icon, sig);

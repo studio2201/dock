@@ -12,7 +12,7 @@ const INTERACTION_GUIDE = Object.freeze([
     ['Left-Click Running App Icon', 'Focus window, cycle open windows, or toggle minimize', 'Left-Click'],
     ['Middle-Click App Icon', 'Launch a new window instance, minimize, or quit application', 'Middle-Click'],
     ['Scroll Wheel Over App Icon', 'Cycle through the application windows or switch workspaces', 'Scroll Wheel'],
-    ['Right-Click Dock or Show Apps', 'Quick menu for Auto-Hide, Panel Mode, and Reef Settings &amp; About…', 'Right-Click'],
+    ['Right-Click Dock or Show Apps', 'Quick menu for Auto-Hide, Panel Mode, and Dock Settings &amp; About…', 'Right-Click'],
     ['Push Pointer to Screen Edge', 'Reveal auto-hidden dock via Wayland pressure barrier', 'Edge Pressure'],
 ]);
 
@@ -96,7 +96,7 @@ function sync_action_combos(settings, click_combo, mid_combo, scroll_combo, stat
 function build_interaction_guide_group() {
     const guide_group = new Adw.PreferencesGroup({
         title: 'Quick Interaction Reference',
-        description: 'Everyday mouse and edge gestures built into Reef',
+        description: 'Everyday mouse and edge gestures built into Dock',
     });
     for (const [gesture, desc, badge_text] of INTERACTION_GUIDE) {
         const row = new Adw.ActionRow({ title: gesture, subtitle: desc });

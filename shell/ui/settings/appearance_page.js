@@ -67,7 +67,7 @@ function build_icon_group(settings, state) {
 
 function build_color_rows(settings, state) {
     const color_row = new Adw.ActionRow({
-        title: 'Accent Border Color', subtitle: 'Pick a custom RGBA color or select a Kelp color preset below',
+        title: 'Accent Border Color', subtitle: 'Pick a custom RGBA color or select a Tile color preset below',
     });
     const rgba = new Gdk.RGBA();
     if (!rgba.parse(settings.border_color_rgba())) rgba.parse('rgb(255,0,0)');
@@ -87,7 +87,7 @@ function build_color_rows(settings, state) {
         on_pick?.();
     });
     const [preset_row, preset_combo] = make_combo_row(
-        'Quick Color Presets', 'One-click color presets matching Kelp active window borders',
+        'Quick Color Presets', 'One-click color presets matching Tile active window borders',
         preset_labels, init_idx >= 0 ? init_idx : BORDER_PRESETS.length,
         (idx) => {
             if (state.syncing) return;
@@ -111,7 +111,7 @@ function build_color_rows(settings, state) {
 function build_suite_sync_rows(settings, colors) {
     const sync_row = new Adw.ActionRow({
         title: 'Sync Color Across Suite',
-        subtitle: 'Apply this accent border color to all installed Studio 2201 extensions (Coral, Kelp, Reef, Seabed, Shoal)',
+        subtitle: 'Apply this accent border color to all installed Studio 2201 extensions (Grid, Tile, Dock, Desk, Tray)',
     });
     const sync_btn = new Gtk.Button({ label: 'Sync Suite Color', valign: Gtk.Align.CENTER, css_classes: ['pill'] });
     colors.set_pick(() => sync_btn.set_label('Sync Suite Color'));
@@ -124,7 +124,7 @@ function build_suite_sync_rows(settings, colors) {
 
     const geo_row = new Adw.ActionRow({
         title: 'Sync Border Geometry',
-        subtitle: 'Apply border width and corner radius across Studio 2201 extensions (Coral, Kelp, Reef, Seabed)',
+        subtitle: 'Apply border width and corner radius across Studio 2201 extensions (Grid, Tile, Dock, Desk)',
     });
     const geo_btn = new Gtk.Button({ label: 'Sync Border Geometry', valign: Gtk.Align.CENTER, css_classes: ['pill'] });
     geo_btn.connect('clicked', () => {
@@ -139,7 +139,7 @@ function build_suite_sync_rows(settings, colors) {
 function build_style_group(settings, state) {
     const style_group = new Adw.PreferencesGroup({
         title: 'Dock Pill Styling &amp; Color Presets',
-        description: 'Customize background opacity, border thickness, corner rounding, and 1-click Kelp color presets',
+        description: 'Customize background opacity, border thickness, corner rounding, and 1-click Tile color presets',
     });
     const guard = (fn) => (v) => {
         if (!state.syncing) fn(v);
@@ -149,7 +149,7 @@ function build_style_group(settings, state) {
         settings.background_opacity(), 0, 100, 5, guard((v) => settings.set_background_opacity(v)),
     );
     const [bdr_row, bdr_sw] = make_switch_row(
-        'Show Accent Border Ring', 'Draw a high-contrast border around the dock pill matching Kelp',
+        'Show Accent Border Ring', 'Draw a high-contrast border around the dock pill matching Tile',
         settings.show_border(), guard((v) => settings.set_show_border(v)),
     );
     const colors = build_color_rows(settings, state);

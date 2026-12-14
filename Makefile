@@ -1,6 +1,6 @@
 # Makefile - assemble, pack, verify and install the extension.
-UUID    := reef@studio2201.github.io
-NAME    := reef
+UUID    := dock@studio2201.github.io
+NAME    := dock
 DIST    := dist
 EXTDIR  := $(HOME)/.local/share/gnome-shell/extensions/$(UUID)
 SCHEMA  := schemas/org.gnome.shell.extensions.$(NAME).gschema.xml
@@ -27,7 +27,7 @@ test:
 	@gjs -m tests/test_functional.js
 	@gjs -m tests/test_refusal.js
 verify: test
-	@harbor verify $(NAME)
+	@rig verify $(NAME)
 install: pack
 	@rm -rf $(EXTDIR) && mkdir -p $(EXTDIR)
 	@unzip -o -q $(DIST)/$(UUID).shell-extension.zip -d $(EXTDIR)

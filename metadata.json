@@ -1,10 +1,10 @@
 {
-    "name": "Studio 2201: Reef (Dock & Panel)",
+    "name": "Studio 2201: Dock (Dock & Panel)",
     "description": "Lightweight, Wayland-native intelligent dock for GNOME Shell with auto-hide pressure barriers, window-dodge intellihide, scroll window cycling, and custom pill styling.\n\nDerived from Dash to Dock (GPL-2.0-or-later / GPL-3.0-or-later).",
-    "uuid": "reef@studio2201.github.io",
-    "url": "https://github.com/studio2201/reef",
-    "settings-schema": "org.gnome.shell.extensions.reef",
-    "gettext-domain": "reef@studio2201.github.io",
+    "uuid": "dock@studio2201.github.io",
+    "url": "https://github.com/studio2201/dock",
+    "settings-schema": "org.gnome.shell.extensions.dock",
+    "gettext-domain": "dock@studio2201.github.io",
     "version-name": "1.8.0",
     "shell-version": [
         "51"

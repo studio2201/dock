@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Inline CSS generator and margin calculator for Reef floating pill and panel dock modes.
+// Inline CSS generator and margin calculator for Dock floating pill and panel dock modes.
 
 export const DOCK_EDGE_MARGIN = 6;
 

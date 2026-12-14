@@ -113,33 +113,33 @@ function verify_boundaries_and_invariants() {
         'shell/dock/dock_container.js', 'shell/dock/dock_layout.js', 'shell/dock/intellihide.js',
         'shell/dock/edge_pressure.js', 'shell/dock/app_actions.js', 'shell/dock/quick_menu.js',
         'shell/dock/extras/dock_dnd.js', 'shell/ui/stylesheet.css', 'metadata.json',
-        'shell/schemas/org.gnome.shell.extensions.reef.gschema.xml',
+        'shell/schemas/org.gnome.shell.extensions.dock.gschema.xml',
     ];
     const combined = check_files.map((rel) => read_text(GLib.build_filenamev([REPO_ROOT, rel]))).join('\n');
     const reqs = [
-        'export default class ReefExtension extends Extension', 'this.manager.destroy()',
+        'export default class DockExtension extends Extension', 'this.manager.destroy()',
         'fillPreferencesWindow(window)', 'Adw.PreferencesPage', 'close-request',
-        'Reef Settings & About…', 'openPreferences', 'Star Reef on GitHub',
+        'Dock Settings & About…', 'openPreferences', 'Star Dock on GitHub',
         'Tuition, Not Coffee — Help send my daughter to college',
         'https://ubermetroid.github.io/tuition-not-coffee',
         'Derived from Dash to Dock', 'ubuntu-dock@ubuntu.com', 'dash-to-dock@micxgx.gmail.com',
-        '[reef] autohide-delay', '[reef] intellihide-coalesce', 'extension-state-changed',
+        '[dock] autohide-delay', '[dock] intellihide-coalesce', 'extension-state-changed',
         'is_shared_monitor_edge', 'PressureBarrier', 'Meta.Barrier', 'ALL_WINDOWS',
-        'FOCUSED_WINDOW', 'MAXIMIZED_ONLY', '"51"', '"settings-schema": "org.gnome.shell.extensions.reef"',
+        'FOCUSED_WINDOW', 'MAXIMIZED_ONLY', '"51"', '"settings-schema": "org.gnome.shell.extensions.dock"',
         'name="dock-position"', 'name="intellihide-mode"', 'name="border-color-rgba"', 'name="dock-margin"',
         'name="drag-hover-raise"', 'name="multi-window-dots"', 'focus-minimize-or-cycle',
-        "'rgb(255,0,0)'", 'Gruvbox Amber', 'Kelp Emerald', 'Ocean Cyan', 'Coral Red',
+        "'rgb(255,0,0)'", 'Gruvbox Amber', 'Tile Emerald', 'Ocean Cyan', 'Grid Red',
         'v1.8.0', 'match_preset(', 'Screen Edge &amp; Intelligent Auto-Hide',
-        '"name": "Studio 2201: Reef (Dock & Panel)"', 'Sync Color Across Suite', 'sync_color_across_suite',
+        '"name": "Studio 2201: Dock (Dock & Panel)"', 'Sync Color Across Suite', 'sync_color_across_suite',
         'Sync Border Geometry', 'sync_geometry_across_suite',
         'Support &amp; Community', 'Adw.ActionRow({ title: gesture, subtitle: desc })',
-        'this.unload_theme()', 'load_stylesheet(file)', 'sizer.clear_constraints()', 'dash._reef_sizer_bound',
-        '.reef-dock-container #dash .dash-item-container .overview-tile', 'reef-icon-tiles',
+        'this.unload_theme()', 'load_stylesheet(file)', 'sizer.clear_constraints()', 'dash._dock_sizer_bound',
+        '.dock-dock-container #dash .dash-item-container .overview-tile', 'dock-icon-tiles',
         'name="show-icon-background"', 'Show App Icon Background Tiles', 'Floating Screen-Edge Margin (px)',
         'dash._background.style = Style.build_dock_background_css',
         'build_running_dot_css(', 'dot_css_for_accent(', 'segmented_dot_count(', 'resolve_click_behavior(',
         'sync_dot(', 'center_base_icon(', 'DockDragHoverController', 'DND.addDragMonitor',
-        'DND.DragMotionResult.CONTINUE', 'removeDragMonitor', '[reef] drag-hover-raise', "icon.connect('destroy'",
+        'DND.DragMotionResult.CONTINUE', 'removeDragMonitor', '[dock] drag-hover-raise', "icon.connect('destroy'",
         'const inner_w = (bx_w + sa_w) > 0',
         'this._slide_target_shown', 'this.actor.hide()', '_queueUpdateRegions()',
         'GLib.SOURCE_CONTINUE', 'Clutter.ScrollDirection.SMOOTH', 'state.syncing',
@@ -199,7 +199,7 @@ function verify_upgrade_contracts() {
     assert(resolve_click_behavior('focus-minimize-or-cycle', [w1], w1).type === 'minimize', 'single win minimize');
     assert(resolve_click_behavior('focus-minimize-or-cycle', [w1, w2], w1).window === w2, 'multi win cycle');
     assert(segmented_dot_count(null) === 0 && segmented_dot_count(-1) === 0 && segmented_dot_count(99) === 4, 'dot clamp');
-    assert(sync_geometry_across_suite(2, 16, '/nonexistent/reef/test/dir') === 0, 'geometry sync missing dir');
+    assert(sync_geometry_across_suite(2, 16, '/nonexistent/dock/test/dir') === 0, 'geometry sync missing dir');
 }
 
 const js_files = [], dirs = [];

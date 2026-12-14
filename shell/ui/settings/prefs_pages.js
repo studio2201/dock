@@ -6,9 +6,9 @@ import Gtk from 'gi://Gtk';
 
 export const BORDER_PRESETS = Object.freeze([
     ['Gruvbox Amber', 'rgb(251,184,108)'],
-    ['Kelp Emerald', 'rgb(46,194,126)'],
+    ['Tile Emerald', 'rgb(46,194,126)'],
     ['Ocean Cyan', 'rgb(106,215,225)'],
-    ['Coral Red', 'rgb(255,0,0)'],
+    ['Grid Red', 'rgb(255,0,0)'],
 ]);
 
 export function make_switch_row(title, subtitle, active, on_toggle) {
@@ -55,7 +55,7 @@ function add_link_row(group, title, subtitle, button_label, url, fallback_url = 
                 if (fallback_url) {
                     new Gtk.UriLauncher({ uri: fallback_url }).launch(win, null, null);
                 } else {
-                    console.debug('[reef] URI launch failed:', err);
+                    console.debug('[dock] URI launch failed:', err);
                 }
             }
         });
@@ -67,13 +67,13 @@ function add_link_row(group, title, subtitle, button_label, url, fallback_url = 
 
 function build_about_header_group(version_name) {
     const header_group = new Adw.PreferencesGroup({
-        title: 'Reef — Wayland-Native Intelligent Dock for GNOME 51',
-        description: 'Fast screen-edge dock with pressure barriers, Kelp-friendly window-dodge intellihide, ' +
+        title: 'Dock — Wayland-Native Intelligent Dock for GNOME 51',
+        description: 'Fast screen-edge dock with pressure barriers, Tile-friendly window-dodge intellihide, ' +
             'scroll window cycling, and custom pill styling.',
     });
 
     const ver_row = new Adw.ActionRow({
-        title: 'Reef Release Version',
+        title: 'Dock Release Version',
         subtitle: 'Zero-subprocess, zero-telemetry Wayland dock extension for GNOME Shell',
     });
     const clean_ver = String(version_name || '1.8.0').replace(/^v/, '');
@@ -100,16 +100,16 @@ function build_about_header_group(version_name) {
 function build_support_group() {
     const support_group = new Adw.PreferencesGroup({
         title: 'Support &amp; Community',
-        description: 'If Reef improves your daily workflow alongside Kelp, starring the repository or sponsoring ' +
+        description: 'If Dock improves your daily workflow alongside Tile, starring the repository or sponsoring ' +
             'development helps keep GNOME 51 support fast and rock-solid.',
     });
 
     add_link_row(
         support_group,
-        'Star Reef on GitHub',
-        'Star studio2201/reef to help other GNOME &amp; Linux users discover Reef',
+        'Star Dock on GitHub',
+        'Star studio2201/dock to help other GNOME &amp; Linux users discover Dock',
         'Star on GitHub',
-        'https://github.com/studio2201/reef',
+        'https://github.com/studio2201/dock',
     );
     add_link_row(
         support_group,
@@ -117,21 +117,21 @@ function build_support_group() {
         "Skip the coffee — 100% of sponsorships go toward my daughter's college &amp; future fund",
         'Tuition, Not Coffee',
         'https://ubermetroid.github.io/tuition-not-coffee',
-        'https://github.com/studio2201/reef',
+        'https://github.com/studio2201/dock',
     );
     add_link_row(
         support_group,
         'Project Website &amp; Documentation',
-        'Explore the Reef feature guide, Kelp integration overview, and configuration reference',
+        'Explore the Dock feature guide, Tile integration overview, and configuration reference',
         'Open Website',
-        'https://studio2201.github.io/reef/',
+        'https://studio2201.github.io/dock/',
     );
     add_link_row(
         support_group,
         'Report an Issue or Request a Feature',
         'Found a bug or have a feature request? Open an issue on GitHub',
         'Report Issue',
-        'https://github.com/studio2201/reef/issues',
+        'https://github.com/studio2201/dock/issues',
     );
 
     return support_group;

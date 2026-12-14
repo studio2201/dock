@@ -14,7 +14,7 @@ const BEHAVIOR_KEYS = Object.freeze([
 function build_position_group(settings, state) {
     const pos_group = new Adw.PreferencesGroup({
         title: 'Screen Edge &amp; Intelligent Auto-Hide',
-        description: 'Configure bottom-edge auto-hide behavior and how Reef dodges open windows',
+        description: 'Configure bottom-edge auto-hide behavior and how Dock dodges open windows',
     });
     const guard = (fn) => (v) => {
         if (!state.syncing) fn(v);
@@ -28,12 +28,12 @@ function build_position_group(settings, state) {
         settings.intellihide(), guard((v) => settings.set_intellihide(v)),
     );
     const ih_labels = [
-        'All Windows — Kelp Friendly (Default)',
+        'All Windows — Tile Friendly (Default)',
         'Focused Application Windows Only',
         'Maximized & Fullscreen Windows Only',
     ];
     const [mode_row, mode_combo] = make_combo_row(
-        'Intellihide Dodge Mode', 'All Windows prevents the dock from covering unfocused tiled columns in Kelp',
+        'Intellihide Dodge Mode', 'All Windows prevents the dock from covering unfocused tiled columns in Tile',
         ih_labels, INTELLIHIDE_MODES.indexOf(settings.intellihide_mode()),
         guard((idx) => {
             if (idx >= 0 && idx < INTELLIHIDE_MODES.length) {
@@ -70,7 +70,7 @@ function build_edge_group(settings, state) {
         settings.extend_height(), guard((v) => settings.set_extend_height(v)),
     );
     const [mm_row, mm_sw] = make_switch_row(
-        'Show Dock on All Monitors', 'Display a Reef dock on every connected monitor',
+        'Show Dock on All Monitors', 'Display a Dock dock on every connected monitor',
         settings.multi_monitor(), guard((v) => settings.set_multi_monitor(v)),
     );
     const [dhr_row, dhr_sw] = make_switch_row(
@@ -81,8 +81,8 @@ function build_edge_group(settings, state) {
     for (const r of [press_row, thresh_row, fs_row, ext_row, mm_row, dhr_row]) edge_group.add(r);
 
     const reset_row = new Adw.ActionRow({
-        title: 'Reset to Reef Defaults (border=2, margin=6)',
-        subtitle: 'Restore Bottom Auto-Hide, Kelp-friendly All Windows dodge, 48px icons, and Coral Red border',
+        title: 'Reset to Dock Defaults (border=2, margin=6)',
+        subtitle: 'Restore Bottom Auto-Hide, Tile-friendly All Windows dodge, 48px icons, and Grid Red border',
     });
     const reset_btn = new Gtk.Button({
         label: 'Reset Defaults', valign: Gtk.Align.CENTER, css_classes: ['destructive-action', 'pill'],

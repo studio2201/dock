@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Typed wrapper (ExtensionSettings) around Reef and GNOME desktop GSettings schemas and change watchers.
+// Typed wrapper (ExtensionSettings) around Dock and GNOME desktop GSettings schemas and change watchers.
 
 import Gio from 'gi://Gio';
 import { format_rgba, parse_rgba } from './color.js';

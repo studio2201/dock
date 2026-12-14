@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Right-click quick context menu for Reef auto-hide, panel mode, and settings access.
+// Right-click quick context menu for Dock auto-hide, panel mode, and settings access.
 
 import Clutter from 'gi://Clutter';
 import St from 'gi://St';
@@ -84,7 +84,7 @@ export class DockQuickMenu {
         this._context_menu.addMenuItem(ext_item);
         this._context_menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
 
-        const prefs_item = new PopupMenu.PopupMenuItem(_('Reef Settings & About…'));
+        const prefs_item = new PopupMenu.PopupMenuItem(_('Dock Settings & About…'));
         prefs_item.connect('activate', () => {
             this._context_menu.close({ animate: true });
             this.extension.openPreferences();

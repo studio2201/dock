@@ -16,17 +16,17 @@ import { EdgePressureController } from './edge_pressure.js';
 import { DockDragHoverController } from './extras/dock_dnd.js';
 import { IntellihideTracker } from './intellihide.js';
 const SLIDE_DURATION_MS = 180;
-const ReefDash = GObject.registerClass(class ReefDash extends Dash.Dash {
+const DockDash = GObject.registerClass(class DockDash extends Dash.Dash {
     _init(on_redisplay) {
-        this._reef_redisplay = on_redisplay;
+        this._dock_redisplay = on_redisplay;
         super._init();
     }
     _redisplay() {
-        if (this._reef_redisplay) this._reef_redisplay(() => super._redisplay());
+        if (this._dock_redisplay) this._dock_redisplay(() => super._redisplay());
         else super._redisplay();
     }
     _onDestroy() {
-        this._reef_redisplay = null;
+        this._dock_redisplay = null;
         super._onDestroy();
     }
 });
@@ -45,10 +45,10 @@ export class DockContainer {
         this._signals = [];
         this._overview_signals = [];
         this.actor = new St.BoxLayout({
-            name: 'reef-dock', style_class: 'reef-dock-container reef-dock-pill', reactive: true,
+            name: 'dock-dock', style_class: 'dock-dock-container dock-dock-pill', reactive: true,
             track_hover: true, clip_to_allocation: false, orientation: Clutter.Orientation.HORIZONTAL,
         });
-        this.dash = new ReefDash((orig) => run_filtered_redisplay(this, orig));
+        this.dash = new DockDash((orig) => run_filtered_redisplay(this, orig));
         this.actor.add_child(this.dash);
         bind_show_apps_button(this);
         this._bind_hover_and_allocation();
@@ -93,7 +93,7 @@ export class DockContainer {
             position_dock_actor(this);
             return GLib.SOURCE_REMOVE;
         });
-        GLib.Source.set_name_by_id(this._pos_idle_id, '[reef] position-actor');
+        GLib.Source.set_name_by_id(this._pos_idle_id, '[dock] position-actor');
     }
     _bind_overview() {
         const sync_sa = (v) => {
@@ -125,7 +125,7 @@ export class DockContainer {
         try {
             Main.layoutManager.removeChrome(this.actor);
         } catch (err) {
-            console.debug('[reef] removeChrome:', err);
+            console.debug('[dock] removeChrome:', err);
         }
         this._chrome_added = false;
     }
