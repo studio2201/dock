@@ -27,6 +27,7 @@ export class DockManager {
         this._current_style = null;
         this._current_theme = null;
         this._loading_theme = false;
+        this._destroyed = false;
 
         this.load_theme();
         this._bind_theme_reload();
@@ -154,6 +155,7 @@ export class DockManager {
     }
 
     rebuild_docks() {
+        if (this._destroyed) return;
         this._destroy_docks();
         if (this.has_conflicting_dock_active()) {
             this._overview_dash_hidden = false;
@@ -173,16 +175,19 @@ export class DockManager {
     }
 
     refresh_style() {
+        if (this._destroyed) return;
         if (this.has_conflicting_dock_active()) return;
         for (const dock of this.docks) dock.apply_style();
     }
 
     refresh_visibility() {
+        if (this._destroyed) return;
         if (this.has_conflicting_dock_active()) return;
         for (const dock of this.docks) dock.refresh_visibility();
     }
 
     refresh_all() {
+        if (this._destroyed) return;
         if (this.has_conflicting_dock_active()) return;
         this._hide_overview_dash();
         for (const dock of this.docks) dock.apply_layout_and_style();
@@ -200,6 +205,8 @@ export class DockManager {
     }
 
     destroy() {
+        if (this._destroyed) return;
+        this._destroyed = true;
         if (this._ext_mgr_sig > 0 && Main.extensionManager) {
             safe_disconnect(Main.extensionManager, this._ext_mgr_sig);
             this._ext_mgr_sig = 0;
