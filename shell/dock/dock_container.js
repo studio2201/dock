@@ -79,6 +79,7 @@ export class DockContainer {
         const q_pos = () => {
             this.invalidate_static_box();
             this._queue_position();
+            this.intellihide?.queue_update();
         };
         for (const a of [this.actor, this.dash, this.dash._dashContainer, this.dash._background]) {
             if (a) this._signals.push([a, a.connect('notify::width', q_pos)], [a, a.connect('notify::height', q_pos)]);

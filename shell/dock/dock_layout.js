@@ -243,9 +243,6 @@ export function position_dock_actor(dock) {
 }
 
 export function is_pointer_inside_dock(dock) {
-    if (!dock._is_hidden && (dock.actor.hover || dock.pressure?._edge_strip?.hover)) {
-        return true;
-    }
     const [px, py] = global.get_pointer();
     const box = dock.get_static_box();
     const pad = 8;
