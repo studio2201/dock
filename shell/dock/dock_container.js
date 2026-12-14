@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Screen-edge dock chrome actor, native Dash.Dash host, strut manager, and slide animator.
-
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
@@ -16,7 +15,6 @@ import {
 import { EdgePressureController } from './edge_pressure.js';
 import { DockDragHoverController } from './extras/dock_dnd.js';
 import { IntellihideTracker } from './intellihide.js';
-
 const SLIDE_DURATION_MS = 180;
 const ReefDash = GObject.registerClass(class ReefDash extends Dash.Dash {
     _init(on_redisplay) {
@@ -41,7 +39,7 @@ export class DockContainer {
         this.settings = settings;
         this.extension = extension;
         for (const k of ['_chrome_added', '_chrome_struts', '_edge_revealed',
-            '_is_hidden', '_syncing_show_apps', '_panel_width_set', '_needs_reposition']) this[k] = false;
+            '_is_hidden', '_syncing_show_apps', '_panel_width_set', '_needs_reposition', '_destroyed']) this[k] = false;
         this._pos_idle_id = 0;
         this._slide_target_ty = 0;
         this._last_max_icon_key = '';
@@ -183,6 +181,7 @@ export class DockContainer {
     }
 
     sync_visibility() {
+        if (this._destroyed || !this.actor) return;
         const in_fs = Boolean(this.monitor?.inFullscreen && !Main.overview.visible);
         if (this.settings.dock_fixed()) this._sync_chrome();
         const fs_block = in_fs && !(this.settings.autohide_in_fullscreen() && this._edge_revealed);
@@ -199,6 +198,7 @@ export class DockContainer {
     }
 
     _slide(show) {
+        if (this._destroyed || !this.actor) return;
         if (this._slide_target_shown === show && !show && !this.actor.visible) return;
         const transitioned = this._slide_target_shown !== show;
         if (show && (!this.actor.visible || this._is_hidden || this._slide_target_shown === false)) {
@@ -214,8 +214,7 @@ export class DockContainer {
             else if (transitioned && this.settings.dock_fixed()) Main.layoutManager._queueUpdateRegions();
         };
         if (!transitioned && this._slide_target_ty === ty) {
-            if (this.actor.translation_y === ty && !show && this.actor.visible) this.actor.hide();
-            return;
+            if (show || !this.actor.visible || this.actor.get_transition('translation-y')) return;
         }
         this._slide_target_shown = show;
         this._slide_target_ty = ty;
@@ -223,7 +222,7 @@ export class DockContainer {
         this.actor.reactive = show;
         this.actor.remove_all_transitions();
         if (show) this.actor.show();
-        if ((!show && !this.actor.visible) ||
+        if (!this.actor.mapped || (!show && !this.actor.visible) ||
             (this.actor.translation_y === ty && this.actor.opacity === (show ? 255 : 0))) {
             this.actor.translation_y = ty;
             this.actor.opacity = show ? 255 : 0;
@@ -237,6 +236,7 @@ export class DockContainer {
     }
 
     destroy() {
+        this._destroyed = true;
         if (this._pos_idle_id > 0) {
             GLib.source_remove(this._pos_idle_id);
             this._pos_idle_id = 0;
