@@ -124,6 +124,7 @@ export function run_filtered_redisplay(dock, orig_redisplay) {
     sync_sizer_constraints(dash);
     dock.invalidate_static_box();
     position_dock_actor(dock);
+    dock.intellihide?.queue_update();
 }
 
 export function apply_dash_style(dock) {

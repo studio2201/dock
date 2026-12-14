@@ -98,7 +98,7 @@ export class AppActionsController {
         const scroll_sig = app_icon.connect('scroll-event', (_a, ev) => this._handle_scroll(app_icon, ev));
         const menu_sig = app_icon.connect('menu-state-changed', (_a, open) => {
             if (open) return;
-            if (this.dock._edge_revealed) this.dock.pressure?.schedule_hide_check();
+            if (this.dock._edge_revealed || this.dock.is_pointer_inside()) this.dock.pressure?.schedule_hide_check();
             else this.dock.sync_visibility();
         });
         const destroy_sig = app_icon.connect('destroy', () => {

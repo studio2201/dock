@@ -35,7 +35,7 @@ export class DockQuickMenu {
             this._context_menu,
             this._context_menu.connect('open-state-changed', (_m, open) => {
                 if (!open) {
-                    if (this.dock._edge_revealed) this.dock.pressure?.schedule_hide_check();
+                    if (this.dock._edge_revealed || this.dock.is_pointer_inside()) this.dock.pressure?.schedule_hide_check();
                     else this.dock.sync_visibility();
                 }
             }),

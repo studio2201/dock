@@ -112,7 +112,10 @@ export class EdgePressureController {
 
     schedule_hide_check(delay_ms = AUTOHIDE_DELAY_MS) {
         this.cancel_hide_timer();
-        if (this.settings.dock_fixed() || this.dock._is_hidden) return;
+        if (this.settings.dock_fixed() || this.dock._is_hidden) {
+            if (this.dock) this.dock._edge_revealed = false;
+            return;
+        }
         this._hide_timeout_id = GLib.timeout_add(GLib.PRIORITY_DEFAULT, delay_ms, () => {
             if (!this.dock || this.settings.dock_fixed() || this.dock._is_hidden) {
                 this._hide_timeout_id = 0;

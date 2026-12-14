@@ -21,18 +21,15 @@ const ReefDash = GObject.registerClass(class ReefDash extends Dash.Dash {
         this._reef_redisplay = on_redisplay;
         super._init();
     }
-
     _redisplay() {
         if (this._reef_redisplay) this._reef_redisplay(() => super._redisplay());
         else super._redisplay();
     }
-
     _onDestroy() {
         this._reef_redisplay = null;
         super._onDestroy();
     }
 });
-
 export class DockContainer {
     constructor(monitor_index, settings, extension) {
         this.monitor_index = monitor_index;
@@ -56,6 +53,7 @@ export class DockContainer {
         bind_show_apps_button(this);
         this._bind_hover_and_allocation();
         this._bind_overview();
+        if (global.display) this._signals.push([global.display, global.display.connect('in-fullscreen-changed', () => { if (this.monitor?.inFullscreen) this._edge_revealed = false; this.sync_visibility(); })]);
         this._sync_chrome();
         this.apply_layout_and_style();
         this.actions = new AppActionsController(this, this.settings, this.extension);
@@ -64,11 +62,9 @@ export class DockContainer {
         this.intellihide = new IntellihideTracker(this, this.settings, () => this.sync_visibility());
         this.intellihide.update();
     }
-
     get monitor() {
         return Main.layoutManager.monitors[this.monitor_index] ?? Main.layoutManager.primaryMonitor ?? null;
     }
-
     _bind_hover_and_allocation() {
         const on_hover = () => {
             if (this.actor.hover) this.pressure?.cancel_hide_timer();
@@ -84,7 +80,6 @@ export class DockContainer {
         }
         this._signals.push([this.actor, this.actor.connect('notify::hover', on_hover)]);
     }
-
     _queue_position() {
         if (this._pos_idle_id > 0) return;
         this._pos_idle_id = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
@@ -94,7 +89,6 @@ export class DockContainer {
         });
         GLib.Source.set_name_by_id(this._pos_idle_id, '[reef] position-actor');
     }
-
     _bind_overview() {
         const sync_sa = (v) => {
             const btn = this.dash?.showAppsButton;
@@ -107,16 +101,16 @@ export class DockContainer {
             }
         };
         this._overview_signals.push(
-            Main.overview.connect('showing', () => this.sync_visibility()),
+            Main.overview.connect('showing', () => { this._edge_revealed = false; this.sync_visibility(); }),
             Main.overview.connect('hidden', () => {
                 sync_sa(false);
+                this._edge_revealed = false;
                 this.sync_visibility();
             }),
         );
         const ov_sa = Main.overview.dash?.showAppsButton;
         if (ov_sa) this._signals.push([ov_sa, ov_sa.connect('notify::checked', () => sync_sa(ov_sa.checked))]);
     }
-
     _remove_chrome() {
         if (!this._chrome_added) return;
         try {
@@ -150,7 +144,7 @@ export class DockContainer {
         this.invalidate_static_box();
         this.pressure?.rebuild();
         this.intellihide?.sync_tracking();
-        if (!this.intellihide?.update()) this.sync_visibility();
+        if (this.intellihide && !this.intellihide.update()) this.sync_visibility();
     }
 
     apply_layout_and_style() {
@@ -158,7 +152,7 @@ export class DockContainer {
         apply_dash_layout_and_style(this);
         this.pressure?.rebuild();
         this.intellihide?.sync_tracking();
-        if (!this.intellihide?.update()) this.sync_visibility();
+        if (this.intellihide && !this.intellihide.update()) this.sync_visibility();
     }
 
     get_static_box() {
@@ -191,30 +185,36 @@ export class DockContainer {
             this._slide(false);
             return;
         }
+        const want_hide = !this.settings.dock_fixed() && !Main.overview.visible && !this.is_menu_open() &&
+            (this._edge_revealed || (this.settings.intellihide() && this.intellihide?.overlapping));
         const show = Main.overview.visible || this.settings.dock_fixed() || this._edge_revealed ||
             (!this._is_hidden && this.is_pointer_inside()) || this.is_menu_open() ||
             (this.settings.intellihide() && !this.intellihide?.overlapping);
+        if (want_hide && !this._is_hidden && this.is_pointer_inside() && !this.actor.hover) {
+            this.pressure?.schedule_hide_check();
+        }
         this._slide(show);
     }
 
     _slide(show) {
         if (this._destroyed || !this.actor) return;
+        if (!show) this._edge_revealed = false;
         if (this._slide_target_shown === show && !show && !this.actor.visible) return;
         const transitioned = this._slide_target_shown !== show;
-        if (show && (!this.actor.visible || this._is_hidden || this._slide_target_shown === false)) {
-            this._slide_target_shown = true;
-            this.actor.show();
-        }
+        if (show && !this.actor.visible) this.actor.show();
         if (this._needs_reposition || !this._cached_static_box) position_dock_actor(this);
         const box = this.get_static_box();
-        const ty = show ? 0 : box.height + 12;
+        const ty = show ? 0 : (this.monitor ? (this.monitor.y + this.monitor.height - box.y + 12) : box.height + 36);
         const finish = () => {
-            if (!this.actor || this._slide_target_shown !== show) return;
+            if (this._destroyed || !this.actor || this._slide_target_shown !== show) return;
+            this.actor.translation_y = ty;
+            this.actor.opacity = show ? 255 : 0;
             if (!show) this.actor.hide();
             else if (transitioned && this.settings.dock_fixed()) Main.layoutManager._queueUpdateRegions();
         };
         if (!transitioned && this._slide_target_ty === ty) {
-            if (show || !this.actor.visible || this.actor.get_transition('translation-y')) return;
+            const ok_show = show && !this._is_hidden && this.actor.visible && this.actor.reactive;
+            if (ok_show || (!show && (!this.actor.visible || this.actor.get_transition('translation-y')))) return;
         }
         this._slide_target_shown = show;
         this._slide_target_ty = ty;
@@ -231,7 +231,7 @@ export class DockContainer {
         }
         this.actor.ease({
             translation_y: ty, opacity: show ? 255 : 0,
-            duration: SLIDE_DURATION_MS, mode: Clutter.AnimationMode.EASE_OUT_QUAD, onComplete: finish,
+            duration: SLIDE_DURATION_MS, mode: Clutter.AnimationMode.EASE_OUT_QUAD, onStopped: () => finish(),
         });
     }
 

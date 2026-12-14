@@ -146,21 +146,22 @@ export class IntellihideTracker {
                 if (this._tracking_active) this.queue_update();
             }),
         ];
+        const pairs = ids.map((id) => [meta_win, id]);
         if (this._tracking_active) {
-            ids.push(
-                meta_win.connect('position-changed', () => this.queue_update()),
-                meta_win.connect('size-changed', () => this.queue_update()),
-                meta_win.connect('notify::minimized', () => this.queue_update()),
-                meta_win.connect('notify::fullscreen', () => this.queue_update()),
-            );
+            const q = () => this.queue_update();
+            for (const sig of ['position-changed', 'size-changed', 'shown', 'notify::minimized',
+                'notify::fullscreen', 'notify::maximized-horizontally', 'notify::maximized-vertically',
+                'notify::skip-taskbar']) pairs.push([meta_win, meta_win.connect(sig, q)]);
+            const wa = meta_win.get_compositor_private?.();
+            if (wa) pairs.push([wa, wa.connect('notify::visible', q)]);
         }
-        this._window_signals.set(meta_win, ids);
+        this._window_signals.set(meta_win, pairs);
     }
 
     _untrack_window(meta_win) {
         const ids = this._window_signals.get(meta_win);
         if (!ids) return;
-        for (const id of ids) safe_disconnect(meta_win, id);
+        for (const [obj, id] of ids) safe_disconnect(obj, id);
         this._window_signals.delete(meta_win);
     }
 
