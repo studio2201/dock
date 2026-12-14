@@ -53,7 +53,13 @@ export class DockContainer {
         bind_show_apps_button(this);
         this._bind_hover_and_allocation();
         this._bind_overview();
-        if (global.display) this._signals.push([global.display, global.display.connect('in-fullscreen-changed', () => { if (this.monitor?.inFullscreen) this._edge_revealed = false; this.sync_visibility(); })]);
+        if (global.display) {
+            const fs_id = global.display.connect('in-fullscreen-changed', () => {
+                if (this.monitor?.inFullscreen) this._edge_revealed = false;
+                this.sync_visibility();
+            });
+            this._signals.push([global.display, fs_id]);
+        }
         this._sync_chrome();
         this.apply_layout_and_style();
         this.actions = new AppActionsController(this, this.settings, this.extension);
@@ -101,7 +107,10 @@ export class DockContainer {
             }
         };
         this._overview_signals.push(
-            Main.overview.connect('showing', () => { this._edge_revealed = false; this.sync_visibility(); }),
+            Main.overview.connect('showing', () => {
+                this._edge_revealed = false;
+                this.sync_visibility();
+            }),
             Main.overview.connect('hidden', () => {
                 sync_sa(false);
                 this._edge_revealed = false;
@@ -120,7 +129,6 @@ export class DockContainer {
         }
         this._chrome_added = false;
     }
-
     _sync_chrome() {
         const want_struts = this.settings.dock_fixed() && !this.monitor?.inFullscreen;
         if (this._chrome_added && this._chrome_struts === want_struts) return;
@@ -129,14 +137,11 @@ export class DockContainer {
         this._chrome_added = true;
         this._chrome_struts = want_struts;
     }
-
     invalidate_static_box() {
         this._cached_static_box = null;
         this._needs_reposition = true;
     }
-
     apply_style() { apply_dash_style(this); }
-
     refresh_visibility() {
         this._sync_chrome();
         const extend = this.settings.extend_height();
@@ -146,7 +151,6 @@ export class DockContainer {
         this.intellihide?.sync_tracking();
         if (this.intellihide && !this.intellihide.update()) this.sync_visibility();
     }
-
     apply_layout_and_style() {
         this._sync_chrome();
         apply_dash_layout_and_style(this);
@@ -154,26 +158,20 @@ export class DockContainer {
         this.intellihide?.sync_tracking();
         if (this.intellihide && !this.intellihide.update()) this.sync_visibility();
     }
-
     get_static_box() {
         if (!this._cached_static_box) this._cached_static_box = compute_static_box(this);
         return this._cached_static_box;
     }
-
     is_pointer_inside() { return is_pointer_inside_dock(this); }
-
     is_menu_open() { return Boolean(this.actions?.is_menu_open()); }
-
     reveal_from_edge() {
         this._edge_revealed = true;
         this._slide(true);
     }
-
     EndEdgeReveal() {
         this._edge_revealed = false;
         this.sync_visibility();
     }
-
     sync_visibility() {
         if (this._destroyed || !this.actor) return;
         const in_fs = Boolean(this.monitor?.inFullscreen && !Main.overview.visible);
@@ -213,8 +211,10 @@ export class DockContainer {
             else if (transitioned && this.settings.dock_fixed()) Main.layoutManager._queueUpdateRegions();
         };
         if (!transitioned && this._slide_target_ty === ty) {
-            const ok_show = show && !this._is_hidden && this.actor.visible && this.actor.reactive;
-            if (ok_show || (!show && (!this.actor.visible || this.actor.get_transition('translation-y')))) return;
+            const ok = show
+                ? (!this._is_hidden && this.actor.visible && this.actor.reactive)
+                : (!this.actor.visible || this.actor.get_transition('translation-y'));
+            if (ok) return;
         }
         this._slide_target_shown = show;
         this._slide_target_ty = ty;
