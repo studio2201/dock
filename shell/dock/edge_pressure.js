@@ -107,14 +107,12 @@ export class EdgePressureController {
         }
         this.cancel_hide_timer();
         this.dock.reveal_from_edge();
-        if (!this.dock.is_pointer_inside()) {
-            this.schedule_hide_check(2000);
-        }
+        this.schedule_hide_check(2000);
     }
 
     schedule_hide_check(delay_ms = AUTOHIDE_DELAY_MS) {
         this.cancel_hide_timer();
-        if (this.settings.dock_fixed() || this.dock._is_hidden || this.dock.is_pointer_inside()) return;
+        if (this.settings.dock_fixed() || this.dock._is_hidden) return;
         this._hide_timeout_id = GLib.timeout_add(GLib.PRIORITY_DEFAULT, delay_ms, () => {
             if (!this.dock || this.settings.dock_fixed() || this.dock._is_hidden) {
                 this._hide_timeout_id = 0;

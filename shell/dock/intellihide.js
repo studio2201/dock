@@ -151,6 +151,7 @@ export class IntellihideTracker {
                 meta_win.connect('position-changed', () => this.queue_update()),
                 meta_win.connect('size-changed', () => this.queue_update()),
                 meta_win.connect('notify::minimized', () => this.queue_update()),
+                meta_win.connect('notify::fullscreen', () => this.queue_update()),
             );
         }
         this._window_signals.set(meta_win, ids);
