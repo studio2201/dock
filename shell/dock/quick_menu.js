@@ -8,7 +8,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import { safe_disconnect } from '../../core/ui/dock_style.js';
 
-export const POPUP_SIDE = St.Side.BOTTOM;
+const POPUP_SIDE = St.Side.BOTTOM;
 
 export class DockQuickMenu {
     constructor(dock_container, settings, extension) {
