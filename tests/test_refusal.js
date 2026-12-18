@@ -129,7 +129,7 @@ function verify_boundaries_and_invariants() {
         'name="dock-position"', 'name="intellihide-mode"', 'name="border-color-rgba"', 'name="dock-margin"',
         'name="drag-hover-raise"', 'name="multi-window-dots"', 'focus-minimize-or-cycle',
         "'rgb(255,0,0)'", 'Gruvbox Amber', 'Tile Emerald', 'Ocean Cyan', 'Grid Red',
-        'v1.8.0', 'match_preset(', 'Screen Edge &amp; Intelligent Auto-Hide',
+        'v1.8.1', 'match_preset(', 'Screen Edge &amp; Intelligent Auto-Hide',
         '"name": "Studio 2201: Dock (Dock & Panel)"', 'Sync Color Across Suite', 'sync_color_across_suite',
         'Sync Border Geometry', 'sync_geometry_across_suite',
         'Support &amp; Community', 'Adw.ActionRow({ title: gesture, subtitle: desc })',

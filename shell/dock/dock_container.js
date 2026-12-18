@@ -168,7 +168,7 @@ export class DockContainer {
         this._edge_revealed = true;
         this._slide(true);
     }
-    EndEdgeReveal() {
+    endEdgeReveal() {
         this._edge_revealed = false;
         this.sync_visibility();
     }

@@ -18,7 +18,10 @@ export default class DockPreferences extends ExtensionPreferences {
         window.add(build_appearance_page(ext_settings, settings, signals));
         window.add(build_clicks_page(ext_settings, settings, signals));
         window.add(build_about_page(this.metadata?.['version-name']));
+        let cleaned = false;
         const cleanup = () => {
+            if (cleaned) return;
+            cleaned = true;
             for (const [obj, sig] of signals) obj.disconnect(sig);
             signals.length = 0;
             settings.destroy();

@@ -123,7 +123,7 @@ export class EdgePressureController {
             }
             if (!this.dock.is_pointer_inside() && !this.dock.is_menu_open()) {
                 this._hide_timeout_id = 0;
-                this.dock.EndEdgeReveal();
+                this.dock.endEdgeReveal();
                 return GLib.SOURCE_REMOVE;
             }
             if (delay_ms !== AUTOHIDE_DELAY_MS) {

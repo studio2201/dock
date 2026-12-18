@@ -85,18 +85,18 @@ export class IntellihideTracker {
         }
         if (want_win && this._ws_disp_signals.length === 0) {
             this._ws_disp_signals.push(d.connect('window-created', (_disp, win) => {
-                this._track_window(win);
-                this._notify_workspace_redisplay();
+                this._track_window(win); this._notify_workspace_redisplay();
                 if (this._tracking_active) this.queue_update();
             }));
-            if (wm) {
-                this._wm_signals.push(wm.connect('active-workspace-changed', () => {
-                    this._sync_tracked_windows();
-                    this._notify_workspace_redisplay();
-                    if (this._tracking_active) this.queue_update();
-                }));
-            }
-        } else if (!want_win && (this._ws_disp_signals.length > 0 || this._wm_signals.length > 0)) {
+        }
+        // Track wm independently so a null workspace_manager on the first call still reconnects.
+        if (want_win && wm && this._wm_signals.length === 0) {
+            this._wm_signals.push(wm.connect('active-workspace-changed', () => {
+                this._sync_tracked_windows(); this._notify_workspace_redisplay();
+                if (this._tracking_active) this.queue_update();
+            }));
+        }
+        if (!want_win && (this._ws_disp_signals.length > 0 || this._wm_signals.length > 0)) {
             disconnect_list(d, this._ws_disp_signals);
             disconnect_list(wm, this._wm_signals);
         }
