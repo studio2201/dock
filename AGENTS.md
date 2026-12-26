@@ -44,7 +44,7 @@ Dock (`dock@studio2201.github.io`) is built on four uncompromising engineering p
 ### GNOME Shell Extension (`shell/` + `core/` — 16 JS pages across 2 domain trees; 18 total with `tests/`)
 - **Root Entrypoints**:
   - [`shell/extension.js`](shell/extension.js): `DockExtension extends Extension` EGO lifecycle entrypoint.
-  - [`shell/prefs.js`](shell/prefs.js): `DockPreferences extends ExtensionPreferences` 4-tab GTK4 / Libadwaita preferences UI.
+  - [`shell/prefs.js`](shell/prefs.js): `DockPreferences extends ExtensionPreferences` 3-tab GTK4 / Libadwaita preferences UI.
 - **Dock Engine (`shell/dock/` — 7 pages)**:
   - [`dock_manager.js`](shell/dock/dock_manager.js): Multi-monitor dock lifecycle coordinator, overview dash restoration, and Ubuntu Dock / Dash to Dock safe coexistence.
   - [`dock_container.js`](shell/dock/dock_container.js): Screen-edge dock chrome actor (`St.BoxLayout` + native `Dash.Dash`), workspace strut management, visibility state machine, and slide animations.
@@ -57,6 +57,6 @@ Dock (`dock@studio2201.github.io`) is built on four uncompromising engineering p
   - [`dock_style.js`](core/ui/dock_style.js), [`stylesheet.css`](shell/ui/stylesheet.css)
   - `settings/`: [`color.js`](shell/ui/settings/color.js), [`gsettings.js`](shell/ui/settings/gsettings.js), [`prefs_pages.js`](shell/ui/settings/prefs_pages.js), [`clicks_page.js`](shell/ui/settings/clicks_page.js), [`behavior_page.js`](shell/ui/settings/behavior_page.js), [`appearance_page.js`](shell/ui/settings/appearance_page.js)
     - [`prefs_pages.js`](shell/ui/settings/prefs_pages.js): shared Libadwaita row builders, border color presets, and the About & Support page.
-    - [`clicks_page.js`](shell/ui/settings/clicks_page.js): Clicks & Scroll page (click/scroll action combos and interaction quick reference).
-    - [`behavior_page.js`](shell/ui/settings/behavior_page.js): Dock & Behavior page (auto-hide, intellihide dodge mode, edge pressure, multi-monitor).
-    - [`appearance_page.js`](shell/ui/settings/appearance_page.js): Icons & Appearance page (launcher icons, dock pill styling, border color presets).
+    - [`clicks_page.js`](shell/ui/settings/clicks_page.js): Mouse Actions preferences group (left-click, middle-click, and scroll wheel combos).
+    - [`behavior_page.js`](shell/ui/settings/behavior_page.js): Behavior page (unified Dock Visibility selector, edge pressure, layout, Mouse Actions, and Reset).
+    - [`appearance_page.js`](shell/ui/settings/appearance_page.js): Appearance page (icons, collapsed Icon Visibility, floating margin, and Accent Border expander with unified Suite sync).

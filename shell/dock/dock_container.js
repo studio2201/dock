@@ -5,11 +5,12 @@ import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import St from 'gi://St';
 import * as Dash from 'resource:///org/gnome/shell/ui/dash.js';
+import * as DND from 'resource:///org/gnome/shell/ui/dnd.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import { safe_disconnect } from '../../core/ui/dock_style.js';
 import { AppActionsController } from './app_actions.js';
 import {
-    apply_dash_layout_and_style, apply_dash_style, bind_show_apps_button, compute_static_box,
+    adjust_dash_icon_size, apply_dash_layout_and_style, apply_dash_style, bind_show_apps_button, compute_static_box,
     is_pointer_inside_dock, position_dock_actor, run_filtered_redisplay,
 } from './dock_layout.js';
 import { EdgePressureController } from './edge_pressure.js';
@@ -17,16 +18,20 @@ import { DockDragHoverController } from './extras/dock_dnd.js';
 import { IntellihideTracker } from './intellihide.js';
 const SLIDE_DURATION_MS = 180;
 const DockDash = GObject.registerClass(class DockDash extends Dash.Dash {
-    _init(on_redisplay) {
+    _init(on_redisplay, on_adjust_size) {
         this._dock_redisplay = on_redisplay;
+        this._dock_adjust_size = on_adjust_size;
         super._init();
     }
     _redisplay() {
-        if (this._dock_redisplay) this._dock_redisplay(() => super._redisplay());
-        else super._redisplay();
+        if (this._dock_redisplay) this._dock_redisplay(() => super._redisplay()); else super._redisplay();
+    }
+    _adjustIconSize() {
+        if (this._dock_adjust_size) this._dock_adjust_size(); else super._adjustIconSize();
     }
     _onDestroy() {
-        this._dock_redisplay = null;
+        if (this._dragMonitor) { DND.removeDragMonitor(this._dragMonitor); this._dragMonitor = null; }
+        this._dock_redisplay = null; this._dock_adjust_size = null;
         super._onDestroy();
     }
 });
@@ -37,18 +42,14 @@ export class DockContainer {
         this.extension = extension;
         for (const k of ['_chrome_added', '_chrome_struts', '_edge_revealed',
             '_is_hidden', '_syncing_show_apps', '_panel_width_set', '_needs_reposition', '_destroyed']) this[k] = false;
-        this._pos_idle_id = 0;
-        this._slide_target_ty = 0;
-        this._last_max_icon_key = '';
-        this._slide_target_shown = null;
-        this._cached_static_box = null;
-        this._signals = [];
-        this._overview_signals = [];
+        this._pos_idle_id = 0; this._slide_target_ty = 0; this._last_max_icon_key = '';
+        this._slide_target_shown = null; this._cached_static_box = null;
+        this._signals = []; this._overview_signals = [];
         this.actor = new St.BoxLayout({
             name: 'dock-dock', style_class: 'dock-dock-container dock-dock-pill', reactive: true,
             track_hover: true, clip_to_allocation: false, orientation: Clutter.Orientation.HORIZONTAL,
         });
-        this.dash = new DockDash((orig) => run_filtered_redisplay(this, orig));
+        this.dash = new DockDash((orig) => run_filtered_redisplay(this, orig), () => adjust_dash_icon_size(this));
         this.actor.add_child(this.dash);
         bind_show_apps_button(this);
         this._bind_hover_and_allocation();
@@ -77,14 +78,21 @@ export class DockContainer {
             else this.pressure?.schedule_hide_check();
         };
         const q_pos = () => {
+            const prev = this._cached_static_box;
             this.invalidate_static_box();
+            const next = this.get_static_box();
             this._queue_position();
-            this.intellihide?.queue_update();
+            if (!prev || prev.x !== next.x || prev.y !== next.y ||
+                prev.width !== next.width || prev.height !== next.height) {
+                this.intellihide?.queue_update();
+            }
         };
-        for (const a of [this.actor, this.dash, this.dash._dashContainer, this.dash._background]) {
-            if (a) this._signals.push([a, a.connect('notify::width', q_pos)], [a, a.connect('notify::height', q_pos)]);
-        }
-        this._signals.push([this.actor, this.actor.connect('notify::hover', on_hover)]);
+        const size_target = this.dash._background ?? this.actor;
+        this._signals.push(
+            [size_target, size_target.connect('notify::width', q_pos)],
+            [size_target, size_target.connect('notify::height', q_pos)],
+            [this.actor, this.actor.connect('notify::hover', on_hover)],
+        );
     }
     _queue_position() {
         if (this._pos_idle_id > 0) return;
@@ -100,11 +108,7 @@ export class DockContainer {
             const btn = this.dash?.showAppsButton;
             if (!btn || btn.checked === v) return;
             this._syncing_show_apps = true;
-            try {
-                btn.checked = v;
-            } finally {
-                this._syncing_show_apps = false;
-            }
+            try { btn.checked = v; } finally { this._syncing_show_apps = false; }
         };
         this._overview_signals.push(
             Main.overview.connect('showing', () => {
@@ -122,11 +126,7 @@ export class DockContainer {
     }
     _remove_chrome() {
         if (!this._chrome_added) return;
-        try {
-            Main.layoutManager.removeChrome(this.actor);
-        } catch (err) {
-            console.debug('[dock] removeChrome:', err);
-        }
+        try { Main.layoutManager.removeChrome(this.actor); } catch (err) { console.debug('[dock] removeChrome:', err); }
         this._chrome_added = false;
     }
     _sync_chrome() {
@@ -145,7 +145,8 @@ export class DockContainer {
     refresh_visibility() {
         this._sync_chrome();
         const extend = this.settings.extend_height();
-        this.actor.style = !extend && this.settings.dock_fixed() ? `padding-bottom: ${this.settings.dock_margin()}px;` : '';
+        const pad = !extend && this.settings.dock_fixed() ? `padding-bottom: ${this.settings.dock_margin()}px;` : '';
+        if (this.actor.style !== pad) this.actor.style = pad;
         this.invalidate_static_box();
         this.pressure?.rebuild();
         this.intellihide?.sync_tracking();
@@ -177,14 +178,13 @@ export class DockContainer {
         const in_fs = Boolean(this.monitor?.inFullscreen && !Main.overview.visible);
         if (this.settings.dock_fixed()) this._sync_chrome();
         const fs_block = in_fs && !(this.settings.autohide_in_fullscreen() && this._edge_revealed);
-        if (this.pressure?._edge_strip)
-            this.pressure._edge_strip.reactive = !in_fs || this.settings.autohide_in_fullscreen();
         if (fs_block) {
             this._slide(false);
+            this.pressure?.sync_edge_strip_reactive();
             return;
         }
         const want_hide = !this.settings.dock_fixed() && !Main.overview.visible && !this.is_menu_open() &&
-            (this._edge_revealed || (this.settings.intellihide() && this.intellihide?.overlapping));
+            (!this.settings.intellihide() || this._edge_revealed || this.intellihide?.overlapping);
         const show = Main.overview.visible || this.settings.dock_fixed() || this._edge_revealed ||
             (!this._is_hidden && this.is_pointer_inside()) || this.is_menu_open() ||
             (this.settings.intellihide() && !this.intellihide?.overlapping);
@@ -192,8 +192,8 @@ export class DockContainer {
             this.pressure?.schedule_hide_check();
         }
         this._slide(show);
+        this.pressure?.sync_edge_strip_reactive();
     }
-
     _slide(show) {
         if (this._destroyed || !this.actor) return;
         if (!show) this._edge_revealed = false;
@@ -219,6 +219,7 @@ export class DockContainer {
         this._slide_target_shown = show;
         this._slide_target_ty = ty;
         this._is_hidden = !show;
+        this.pressure?.sync_edge_strip_reactive();
         this.actor.reactive = show;
         this.actor.remove_all_transitions();
         if (show) this.actor.show();
@@ -234,21 +235,14 @@ export class DockContainer {
             duration: SLIDE_DURATION_MS, mode: Clutter.AnimationMode.EASE_OUT_QUAD, onStopped: () => finish(),
         });
     }
-
     destroy() {
         this._destroyed = true;
-        if (this._pos_idle_id > 0) {
-            GLib.source_remove(this._pos_idle_id);
-            this._pos_idle_id = 0;
-        }
+        if (this._pos_idle_id > 0) { GLib.source_remove(this._pos_idle_id); this._pos_idle_id = 0; }
         for (const id of this._overview_signals) safe_disconnect(Main.overview, id);
         for (const [obj, sig] of this._signals) safe_disconnect(obj, sig);
         this._overview_signals.length = 0;
         this._signals.length = 0;
-        for (const ctrl of ['pressure', 'intellihide', 'actions', 'dnd']) {
-            this[ctrl]?.destroy();
-            this[ctrl] = null;
-        }
+        for (const ctrl of ['pressure', 'intellihide', 'actions', 'dnd']) { this[ctrl]?.destroy(); this[ctrl] = null; }
         this._remove_chrome();
         this.actor?.destroy();
         for (const k of ['actor', 'dash', '_cached_static_box', 'settings', 'extension']) this[k] = null;

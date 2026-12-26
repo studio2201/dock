@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Multi-monitor Dock dock coordinator, Overview Dash controller, and Ubuntu Dock coexistence.
+// Multi-monitor Dock coordinator, Overview Dash controller, and Ubuntu Dock coexistence.
 
+import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
 import St from 'gi://St';
 import { ExtensionState } from 'resource:///org/gnome/shell/misc/extensionUtils.js';
@@ -23,6 +24,8 @@ export class DockManager {
         this._signals = [];
         this._layout_signals = [];
         this._ext_mgr_sig = 0;
+        this._flush_idle_id = 0;
+        this._dirty = { rebuild: false, all: false, vis: false, style: false };
         this._overview_dash_hidden = false;
         this._current_style = null;
         this._current_theme = null;
@@ -31,7 +34,6 @@ export class DockManager {
 
         this.load_theme();
         this._bind_theme_reload();
-        this._hide_overview_dash();
         this._bind_settings();
         this._bind_monitors();
         this.rebuild_docks();
@@ -63,14 +65,18 @@ export class DockManager {
 
     _bind_theme_reload() {
         const ctx = St.ThemeContext.get_for_stage(global.stage);
-        this._signals.push([ctx, ctx.connect('changed', () => {
-            const theme = ctx.get_theme();
-            if (this._current_style && theme?.get_custom_stylesheets().some((f) => f.equal(this._current_style))) {
-                this._current_theme = theme;
-                return;
-            }
-            this.load_theme();
-        })]);
+        this._signals.push(
+            [ctx, ctx.connect('changed', () => {
+                if (this._loading_theme) return;
+                const theme = ctx.get_theme();
+                if (this._current_style && theme?.get_custom_stylesheets().some((f) => f.equal(this._current_style))) {
+                    this._current_theme = theme;
+                    return;
+                }
+                this.load_theme();
+            })],
+            [ctx, ctx.connect('notify::scale-factor', () => this.refresh_all())],
+        );
     }
 
     unload_theme() {
@@ -100,6 +106,7 @@ export class DockManager {
 
     _hide_overview_dash() {
         const overview_dash = Main.overview.dash;
+        if (!overview_dash) return;
         if (overview_dash.visible) {
             overview_dash.hide();
             this._overview_dash_hidden = true;
@@ -108,6 +115,7 @@ export class DockManager {
 
     _restore_overview_dash() {
         const overview_dash = Main.overview.dash;
+        if (!overview_dash) return;
         if (this._overview_dash_hidden && !this.has_conflicting_dock_active()) {
             overview_dash.show();
         }
@@ -125,31 +133,52 @@ export class DockManager {
         });
     }
 
+    _queue_flush(flag) {
+        if (this._destroyed) return;
+        this._dirty[flag] = true;
+        if (this._flush_idle_id > 0) return;
+        this._flush_idle_id = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+            this._flush_idle_id = 0;
+            const { rebuild, all, vis, style } = this._dirty;
+            this._dirty.rebuild = this._dirty.all = this._dirty.vis = this._dirty.style = false;
+            if (rebuild) this.rebuild_docks();
+            else if (all) this.refresh_all();
+            else {
+                if (vis) this.refresh_visibility();
+                if (style) this.refresh_style();
+            }
+            return GLib.SOURCE_REMOVE;
+        });
+        GLib.Source.set_name_by_id(this._flush_idle_id, '[dock] settings-flush');
+    }
+
     _bind_settings() {
-        const bind_group = (keys, fn) => {
+        const bind_group = (keys, flag) => {
             for (const k of keys) {
-                this._signals.push([this.ext_settings, this.ext_settings.connect(`changed::${k}`, fn)]);
+                this._signals.push([this.ext_settings, this.ext_settings.connect(
+                    `changed::${k}`, () => this._queue_flush(flag),
+                )]);
             }
         };
-        bind_group(['multi-monitor'], () => this.rebuild_docks());
+        bind_group(['multi-monitor'], 'rebuild');
         bind_group([
             'background-opacity', 'show-border', 'border-width',
             'border-radius', 'border-color-rgba', 'show-icon-background', 'multi-window-dots',
-        ], () => this.refresh_style());
+        ], 'style');
         bind_group([
             'dock-fixed', 'intellihide', 'intellihide-mode',
             'require-pressure-to-show', 'pressure-threshold', 'autohide-in-fullscreen',
-        ], () => this.refresh_visibility());
+        ], 'vis');
         bind_group([
             'extend-height', 'dash-max-icon-size', 'show-apps-at-top', 'show-show-apps-button',
             'show-favorites', 'show-running', 'isolate-workspaces', 'dock-margin',
-        ], () => this.refresh_all());
+        ], 'all');
 
         const int_s = this.settings.interface_settings();
         if (int_s) {
             this._signals.push(
-                [int_s, int_s.connect('changed::gtk-theme', () => this.refresh_style())],
-                [int_s, int_s.connect('changed::color-scheme', () => this.refresh_style())],
+                [int_s, int_s.connect('changed::gtk-theme', () => this._queue_flush('style'))],
+                [int_s, int_s.connect('changed::color-scheme', () => this._queue_flush('style'))],
             );
         }
     }
@@ -175,31 +204,24 @@ export class DockManager {
     }
 
     refresh_style() {
-        if (this._destroyed) return;
-        if (this.has_conflicting_dock_active()) return;
+        if (this._destroyed || this.has_conflicting_dock_active()) return;
         for (const dock of this.docks) dock.apply_style();
     }
 
     refresh_visibility() {
-        if (this._destroyed) return;
-        if (this.has_conflicting_dock_active()) return;
+        if (this._destroyed || this.has_conflicting_dock_active()) return;
         for (const dock of this.docks) dock.refresh_visibility();
     }
 
     refresh_all() {
-        if (this._destroyed) return;
-        if (this.has_conflicting_dock_active()) return;
+        if (this._destroyed || this.has_conflicting_dock_active()) return;
         this._hide_overview_dash();
         for (const dock of this.docks) dock.apply_layout_and_style();
     }
 
     _destroy_docks() {
         for (const dock of this.docks) {
-            try {
-                dock.destroy();
-            } catch (err) {
-                console.error(err);
-            }
+            try { dock.destroy(); } catch (err) { console.error(err); }
         }
         this.docks.length = 0;
     }
@@ -207,6 +229,10 @@ export class DockManager {
     destroy() {
         if (this._destroyed) return;
         this._destroyed = true;
+        if (this._flush_idle_id > 0) {
+            GLib.source_remove(this._flush_idle_id);
+            this._flush_idle_id = 0;
+        }
         if (this._ext_mgr_sig > 0 && Main.extensionManager) {
             safe_disconnect(Main.extensionManager, this._ext_mgr_sig);
             this._ext_mgr_sig = 0;
@@ -221,6 +247,6 @@ export class DockManager {
         this.settings?.destroy();
         this.settings = null;
         this.ext_settings = null;
+        this.extension = null;
     }
 }
-

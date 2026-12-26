@@ -19,7 +19,7 @@ export const SUITE_COLOR_TARGETS = Object.freeze([
     Object.freeze(['tray@studio2201.github.io', 'org.gnome.shell.extensions.tray', 'attention-color-rgba']),
 ]);
 
-export const SUITE_GEOMETRY_TARGETS = Object.freeze([
+const SUITE_GEOMETRY_TARGETS = Object.freeze([
     Object.freeze([
         'grid@studio2201.github.io', 'org.gnome.shell.extensions.grid', 'border-width', 'border-radius',
     ]),

@@ -3,7 +3,7 @@
 
 import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
-import { resolve_click_behavior, segmented_dot_count } from '../core/ui/dock_style.js';
+import { resolve_click_behavior, safe_disconnect, segmented_dot_count } from '../core/ui/dock_style.js';
 import { sync_geometry_across_suite } from '../shell/ui/settings/color.js';
 const DECODER = new TextDecoder('utf-8');
 const REPO_ROOT = Gio.File.new_for_uri(import.meta.url).get_parent().get_parent().get_path();
@@ -129,13 +129,13 @@ function verify_boundaries_and_invariants() {
         'name="dock-position"', 'name="intellihide-mode"', 'name="border-color-rgba"', 'name="dock-margin"',
         'name="drag-hover-raise"', 'name="multi-window-dots"', 'focus-minimize-or-cycle',
         "'rgb(255,0,0)'", 'Gruvbox Amber', 'Tile Emerald', 'Ocean Cyan', 'Grid Red',
-        'v1.8.1', 'match_preset(', 'Screen Edge &amp; Intelligent Auto-Hide',
-        '"name": "Studio 2201: Dock (Dock & Panel)"', 'Sync Color Across Suite', 'sync_color_across_suite',
-        'Sync Border Geometry', 'sync_geometry_across_suite',
-        'Support &amp; Community', 'Adw.ActionRow({ title: gesture, subtitle: desc })',
+        'v1.8.2', 'match_preset(', 'Visibility &amp; Layout', 'Dock Visibility', 'Mouse Actions',
+        '"name": "Studio 2201: Dock (Dock & Panel)"', 'Sync Style Across Suite', 'sync_color_across_suite',
+        'sync_geometry_across_suite', 'Adw.ExpanderRow', 'show_enable_switch: true', 'Icon Visibility',
+        'Support &amp; Community', 'Reset to Defaults',
         'this.unload_theme()', 'load_stylesheet(file)', 'sizer.clear_constraints()', 'dash._dock_sizer_bound',
         '.dock-dock-container #dash .dash-item-container .overview-tile', 'dock-icon-tiles',
-        'name="show-icon-background"', 'Show App Icon Background Tiles', 'Floating Screen-Edge Margin (px)',
+        'name="show-icon-background"', 'Icon Background Tiles', 'Floating Edge Margin (px)',
         'dash._background.style = Style.build_dock_background_css',
         'build_running_dot_css(', 'dot_css_for_accent(', 'segmented_dot_count(', 'resolve_click_behavior(',
         'sync_dot(', 'center_base_icon(', 'DockDragHoverController', 'DND.addDragMonitor',
@@ -143,13 +143,26 @@ function verify_boundaries_and_invariants() {
         'const inner_w = (bx_w + sa_w) > 0',
         'this._slide_target_shown', 'this.actor.hide()', '_queueUpdateRegions()',
         'GLib.SOURCE_CONTINUE', 'Clutter.ScrollDirection.SMOOTH', 'state.syncing',
+        '[dock] shared-edge-dwell', '[dock] settings-flush', '[dock] sync-icons',
+        'global.window_manager', 'adjust_dash_icon_size', 'notify::scale-factor',
+        'GLib.get_monotonic_time()', 'this._dragMonitor', 'sync_edge_strip_reactive',
     ];
     for (const req of reqs) assert(combined.includes(req), `Missing invariant: ${req}`);
+    assert(!combined.includes('.delay('), 'Never call Gio.Settings.delay()');
+    assert(!combined.includes('get_compositor_private'), 'Never connect signals on MetaWindowActor');
+    const schema_xml = read_text(GLib.build_filenamev(
+        [REPO_ROOT, 'shell/schemas/org.gnome.shell.extensions.dock.gschema.xml']));
+    assert(schema_xml.split('<range min=').length === 7, 'All 6 uint schema keys must declare <range>');
+    const qm = read_text(GLib.build_filenamev([REPO_ROOT, 'shell/dock/quick_menu.js']));
+    assert(qm.indexOf('setPosition(pos_actor') < qm.indexOf('_context_menu.open('), 'Position BoxPointer before open');
     assert(!combined.includes('fixed_width_set') && !combined.includes('fixed_height_set') &&
         !combined.includes('is_destroyed'), 'No nonexistent Clutter methods');
     assert(!combined.includes('shiftToState') && !combined.includes('dash.iconSize = 0'), 'No pre-51/broken dash shims');
     assert(!combined.includes('sourceActor = anchor'), 'Never mutate PopupMenu.sourceActor');
     assert(!combined.includes('fav_obj.getFavoriteMap.bind'), 'No .bind() singleton chain leak');
+    assert(!combined.includes('Dock dock'), 'No Dock dock typo');
+    assert(!combined.includes('border=2, margin=6'), 'No dev copy in Reset row');
+    assert(!combined.includes('Quick Interaction Reference'), 'No redundant Quick Interaction Reference');
     assert(!combined.includes('Rust installer') && !combined.includes('cargo install'), 'No Rust CLI reference');
     for (const rel of ['shell/ui/settings/prefs_pages.js', 'shell/ui/settings/clicks_page.js']) {
         const text = read_text(GLib.build_filenamev([REPO_ROOT, rel]));
@@ -157,11 +170,13 @@ function verify_boundaries_and_invariants() {
     }
     const prefs_entry = read_text(GLib.build_filenamev([REPO_ROOT, 'shell/prefs.js']));
     for (const page_module of [
-        './ui/settings/behavior_page.js', './ui/settings/appearance_page.js',
-        './ui/settings/clicks_page.js', './ui/settings/prefs_pages.js',
+        './ui/settings/behavior_page.js', './ui/settings/appearance_page.js', './ui/settings/prefs_pages.js',
     ]) {
         assert(prefs_entry.includes(page_module), `shell/prefs.js must import ${page_module}`);
     }
+    assert(!prefs_entry.includes('./ui/settings/clicks_page.js'), 'shell/prefs.js must consolidate to 3 tabs');
+    const beh_src = read_text(GLib.build_filenamev([REPO_ROOT, 'shell/ui/settings/behavior_page.js']));
+    assert(beh_src.includes('./clicks_page.js'), 'behavior_page.js must import build_mouse_actions_group');
 }
 
 
@@ -200,6 +215,14 @@ function verify_upgrade_contracts() {
     assert(resolve_click_behavior('focus-minimize-or-cycle', [w1, w2], w1).window === w2, 'multi win cycle');
     assert(segmented_dot_count(null) === 0 && segmented_dot_count(-1) === 0 && segmented_dot_count(99) === 4, 'dot clamp');
     assert(sync_geometry_across_suite(2, 16, '/nonexistent/dock/test/dir') === 0, 'geometry sync missing dir');
+    const act = new Gio.SimpleAction({ name: 'test' });
+    const sid = act.connect('activate', () => {});
+    safe_disconnect(act, sid);
+    safe_disconnect(act, sid);
+    let hit = 0;
+    safe_disconnect({ is_destroyed: () => true, disconnect: () => { hit += 1; } }, 1);
+    safe_disconnect({ disconnect: () => { hit += 2; } }, 1);
+    assert(hit === 2, 'safe_disconnect guards destroyed GObjects and keeps JS emitter support');
 }
 
 const js_files = [], dirs = [];

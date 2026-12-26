@@ -11,6 +11,7 @@ import { EDGE_GEOMETRY, is_shared_monitor_edge, safe_disconnect, should_build_ed
 
 const PRESSURE_TIMEOUT_MS = 1000;
 const AUTOHIDE_DELAY_MS = 220;
+const SHARED_EDGE_DWELL_MS = 200;
 const EDGE_STRIP_THICKNESS = 2;
 
 function compute_barrier_coords(monitor) {
@@ -31,6 +32,7 @@ export class EdgePressureController {
         this._edge_strip = null;
         this._strip_sig = 0;
         this._hide_timeout_id = 0;
+        this._dwell_timeout_id = 0;
 
         this.rebuild();
     }
@@ -74,17 +76,17 @@ export class EdgePressureController {
             } catch (err) {
                 console.debug('[dock] PressureBarrier unavailable, using edge strip fallback:', err);
                 this._destroy_barrier();
-                if (!shared_edge) this._build_edge_strip(mon);
+                this._build_edge_strip(mon, false);
             }
         } else if (should_build_edge_strip(req_pressure, shared_edge)) {
-            this._build_edge_strip(mon);
+            this._build_edge_strip(mon, shared_edge);
         }
     }
 
-    _build_edge_strip(mon) {
+    _build_edge_strip(mon, shared_edge = false) {
         this._edge_strip = new St.Widget({
             name: 'dock-edge-strip',
-            reactive: true,
+            reactive: false,
             track_hover: true,
             opacity: 0,
         });
@@ -95,13 +97,44 @@ export class EdgePressureController {
             affectsStruts: false,
             trackFullscreen: false,
         });
+        this.sync_edge_strip_reactive();
         this._strip_sig = this._edge_strip.connect('notify::hover', () => {
-            if (this._edge_strip.hover) this._on_edge_triggered();
-            else this.schedule_hide_check();
+            if (this._edge_strip.hover) {
+                if (shared_edge) this._arm_shared_dwell();
+                else this._on_edge_triggered();
+            } else {
+                this._cancel_shared_dwell();
+                this.schedule_hide_check();
+            }
         });
     }
 
+    sync_edge_strip_reactive() {
+        if (!this._edge_strip || !this.dock || !this.settings) return;
+        const in_fs = Boolean(this.dock.monitor?.inFullscreen);
+        this._edge_strip.reactive = this.dock._is_hidden && !Main.overview.visible &&
+            (!in_fs || this.settings.autohide_in_fullscreen());
+    }
+
+    _arm_shared_dwell() {
+        this._cancel_shared_dwell();
+        this._dwell_timeout_id = GLib.timeout_add(GLib.PRIORITY_DEFAULT, SHARED_EDGE_DWELL_MS, () => {
+            this._dwell_timeout_id = 0;
+            if (this._edge_strip?.hover) this._on_edge_triggered();
+            return GLib.SOURCE_REMOVE;
+        });
+        GLib.Source.set_name_by_id(this._dwell_timeout_id, '[dock] shared-edge-dwell');
+    }
+
+    _cancel_shared_dwell() {
+        if (this._dwell_timeout_id > 0) {
+            GLib.source_remove(this._dwell_timeout_id);
+            this._dwell_timeout_id = 0;
+        }
+    }
+
     _on_edge_triggered() {
+        if (!this.dock || !this.settings || (Main.actionMode & Shell.ActionMode.NORMAL) === 0) return;
         if (this.dock.monitor?.inFullscreen && !this.settings.autohide_in_fullscreen()) {
             return;
         }
@@ -110,18 +143,25 @@ export class EdgePressureController {
         this.schedule_hide_check(2000);
     }
 
+    _should_skip_hide_timer() {
+        const d = this.dock;
+        if (!d || d.is_menu_open()) return true;
+        return this.settings.intellihide() && !d.intellihide?.overlapping && !d._edge_revealed;
+    }
+
     schedule_hide_check(delay_ms = AUTOHIDE_DELAY_MS) {
         this.cancel_hide_timer();
-        if (this.settings.dock_fixed() || this.dock._is_hidden) {
+        if (!this.dock || this.settings.dock_fixed() || this.dock._is_hidden) {
             if (this.dock) this.dock._edge_revealed = false;
             return;
         }
+        if (this._should_skip_hide_timer()) return;
         this._hide_timeout_id = GLib.timeout_add(GLib.PRIORITY_DEFAULT, delay_ms, () => {
-            if (!this.dock || this.settings.dock_fixed() || this.dock._is_hidden) {
+            if (!this.dock || this.settings.dock_fixed() || this.dock._is_hidden || this._should_skip_hide_timer()) {
                 this._hide_timeout_id = 0;
                 return GLib.SOURCE_REMOVE;
             }
-            if (!this.dock.is_pointer_inside() && !this.dock.is_menu_open()) {
+            if (!this.dock.is_pointer_inside()) {
                 this._hide_timeout_id = 0;
                 this.dock.endEdgeReveal();
                 return GLib.SOURCE_REMOVE;
@@ -172,6 +212,7 @@ export class EdgePressureController {
     }
 
     _destroy_edge_strip() {
+        this._cancel_shared_dwell();
         if (!this._edge_strip) return;
         safe_disconnect(this._edge_strip, this._strip_sig);
         this._strip_sig = 0;

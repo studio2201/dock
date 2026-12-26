@@ -3,7 +3,7 @@
   <schema id="org.gnome.shell.extensions.dock" path="/org/gnome/shell/extensions/dock/">
     <key name="dock-position" type="s">
       <default>'BOTTOM'</default>
-      <summary>Screen edge position of the Dock dock</summary>
+      <summary>Screen edge position of the dock</summary>
       <description>Screen edge where the dock is anchored ('BOTTOM').</description>
     </key>
 
@@ -32,6 +32,7 @@
     </key>
 
     <key name="pressure-threshold" type="u">
+      <range min="20" max="500"/>
       <default>100</default>
       <summary>Edge pressure threshold in pixels</summary>
       <description>Pointer pressure distance (20–500 px) required to trigger dock reveal.</description>
@@ -51,11 +52,12 @@
 
     <key name="multi-monitor" type="b">
       <default>false</default>
-      <summary>Show Dock dock on all connected monitors</summary>
-      <description>When true, creates a Dock dock instance on every monitor instead of only the primary monitor.</description>
+      <summary>Show dock on all connected monitors</summary>
+      <description>When true, creates a dock instance on every monitor instead of only the primary monitor.</description>
     </key>
 
     <key name="dash-max-icon-size" type="u">
+      <range min="24" max="64"/>
       <default>48</default>
       <summary>Maximum application icon size in pixels</summary>
       <description>Maximum size of application icons in the dock (24–64 px).</description>
@@ -110,6 +112,7 @@
     </key>
 
     <key name="background-opacity" type="u">
+      <range min="0" max="100"/>
       <default>80</default>
       <summary>Dock pill background opacity percentage</summary>
       <description>Opacity of the dock background from 0 (transparent) to 100 (solid).</description>
@@ -124,16 +127,18 @@
     <key name="show-border" type="b">
       <default>true</default>
       <summary>Show accent border around the dock pill</summary>
-      <description>When true, draws a high-contrast border ring around the Dock dock matching Tile.</description>
+      <description>When true, draws a high-contrast border ring around the dock matching Tile.</description>
     </key>
 
     <key name="border-width" type="u">
+      <range min="0" max="8"/>
       <default>2</default>
       <summary>Dock border width in pixels</summary>
       <description>Thickness of the dock border in CSS pixels (0–8 px, default 2 px matching Tile).</description>
     </key>
 
     <key name="border-radius" type="u">
+      <range min="0" max="32"/>
       <default>16</default>
       <summary>Dock corner radius in pixels</summary>
       <description>Corner rounding of the floating dock pill in CSS pixels (0–32 px).</description>
@@ -146,6 +151,7 @@
     </key>
 
     <key name="dock-margin" type="u">
+      <range min="0" max="24"/>
       <default>6</default>
       <summary>Floating dock screen-edge margin in pixels</summary>
       <description>Gap between the floating dock pill and the bottom screen edge in CSS pixels (0–24 px, default 6 px).</description>

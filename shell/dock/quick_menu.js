@@ -90,8 +90,8 @@ export class DockQuickMenu {
             this.extension.openPreferences();
         });
         this._context_menu.addMenuItem(prefs_item);
-        this._context_menu.open({ animate: true });
         if (pos_actor) this._context_menu._boxPointer.setPosition(pos_actor, 0.5);
+        this._context_menu.open({ animate: true });
     }
 
     destroy() {

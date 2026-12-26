@@ -24,14 +24,14 @@ export class AppActionsController {
         this.extension = extension;
         this._icon_hooks = new Map();
         this._quick_menu = new DockQuickMenu(dock_container, settings, extension);
-        for (const k of ['_last_scroll_ms', '_scroll_delta', '_scroll_reset_id']) this[k] = 0;
+        for (const k of ['_last_scroll_us', '_scroll_delta', '_scroll_reset_id', '_sync_idle_id']) this[k] = 0;
         const tracker = Shell.WindowTracker.get_default();
         this._tracker_sigs = [
             [tracker, tracker.connect('tracked-windows-changed', () => this.sync_icons())],
             [global.workspace_manager, global.workspace_manager.connect(
                 'active-workspace-changed', () => this.sync_icons())],
         ];
-        this.sync_icons();
+        this._sync_icons_now();
     }
 
     is_menu_open() {
@@ -77,13 +77,14 @@ export class AppActionsController {
             }
             return;
         }
-        if (!multi) app_icon._dock_dots?.destroy();
-        if (!multi) app_icon._dock_dots = null;
+        if (!multi) { app_icon._dock_dots?.destroy(); app_icon._dock_dots = null; }
         else if (app_icon._dock_dots) app_icon._dock_dots.visible = false;
-        const next_css = build_running_dot_css(dot_color, wins.length);
+        const launching = !iso && app_icon.app.state !== 0 && wins.length === 0;
+        const dot_count = launching ? 1 : wins.length;
+        const next_css = build_running_dot_css(dot_color, dot_count);
         if (app_icon._dot.style !== next_css) app_icon._dot.style = next_css;
         app_icon._dot.translation_y = 0;
-        app_icon._dot.visible = iso ? wins.length > 0 : (app_icon.app.state !== 0 || wins.length > 0);
+        app_icon._dot.visible = dot_count > 0;
     }
 
     _hook_icon(app_icon) {
@@ -111,12 +112,20 @@ export class AppActionsController {
     }
 
     sync_icons() {
-        const box = this.dock.dash?._box;
-        if (!box) return;
-        const iso = this.settings.isolate_workspaces();
-        const ws = global.workspace_manager.get_active_workspace();
-        const dot_color = this.settings.border_color_rgba();
-        const current = new Set();
+        if (!this.dock || this._sync_idle_id > 0) return;
+        this._sync_idle_id = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+            this._sync_idle_id = 0;
+            this._sync_icons_now();
+            return GLib.SOURCE_REMOVE;
+        });
+        GLib.Source.set_name_by_id(this._sync_idle_id, '[dock] sync-icons');
+    }
+
+    _sync_icons_now() {
+        const box = this.dock?.dash?._box;
+        if (!box || !this.settings) return;
+        const iso = this.settings.isolate_workspaces(), ws = global.workspace_manager.get_active_workspace();
+        const dot_color = this.settings.border_color_rgba(), current = new Set();
         for (const item of box.get_children()) {
             const app_icon = item?.child;
             if (!app_icon?.app) continue;
@@ -193,8 +202,8 @@ export class AppActionsController {
         const dn_d = dir === Clutter.ScrollDirection.DOWN || dir === Clutter.ScrollDirection.RIGHT;
         const smooth = dir === Clutter.ScrollDirection.SMOOTH;
         if (!up_d && !dn_d && !smooth) return Clutter.EVENT_PROPAGATE;
-        const now = Date.now();
-        if (now - this._last_scroll_ms < 140) return Clutter.EVENT_STOP;
+        const now = GLib.get_monotonic_time();
+        if (now - this._last_scroll_us < 140000) return Clutter.EVENT_STOP;
         let step_dir = up_d ? -1 : 1;
         if (smooth) {
             const [dx, dy] = event.get_scroll_delta();
@@ -205,7 +214,7 @@ export class AppActionsController {
             if (step.dir === 0) return Clutter.EVENT_STOP;
             step_dir = step.dir;
         }
-        this._last_scroll_ms = now;
+        this._last_scroll_us = now;
         const up = step_dir < 0;
         if (action === 'switch-workspace') {
             const wm = global.workspace_manager;
@@ -221,22 +230,17 @@ export class AppActionsController {
 
     _unhook_icon(app_icon, hook) {
         try {
-            delete app_icon.activate;
-            delete app_icon._updateRunningStyle;
-            app_icon._dock_dots?.destroy();
-            app_icon._dock_dots = null;
-            if (app_icon._dot) app_icon._dot.style = '';
-            if (app_icon._dot) app_icon._updateRunningStyle?.();
+            delete app_icon.activate; delete app_icon._updateRunningStyle;
+            app_icon._dock_dots?.destroy(); app_icon._dock_dots = null;
+            if (app_icon._dot) { app_icon._dot.style = ''; app_icon._updateRunningStyle?.(); }
             for (const sig of [hook.scroll_sig, hook.menu_sig, hook.destroy_sig]) safe_disconnect(app_icon, sig);
-            app_icon._menu?.destroy();
-            app_icon._menu = null;
-        } catch (_e) {
-            /* ignore icon or signal already disposed during dash teardown */
-        }
+            app_icon._menu?.destroy(); app_icon._menu = null;
+        } catch (_e) { /* ignore icon or signal already disposed during dash teardown */ }
         this._icon_hooks.delete(app_icon);
     }
 
     destroy() {
+        if (this._sync_idle_id > 0) { GLib.source_remove(this._sync_idle_id); this._sync_idle_id = 0; }
         this._cancel_scroll_reset();
         for (const [obj, id] of this._tracker_sigs) safe_disconnect(obj, id);
         this._tracker_sigs.length = 0;

@@ -164,9 +164,7 @@ export class ExtensionSettings {
             ...Object.keys(ENUM_SPEC),
             'border-color-rgba',
         ];
-        this.ext.delay();
         for (const key of all_keys) this.ext.reset(key);
-        this.ext.apply();
         this._cache.clear();
     }
 

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Inline CSS generator and margin calculator for Dock floating pill and panel dock modes.
 
+import GObject from 'gi://GObject';
+
 export const DOCK_EDGE_MARGIN = 6;
 
 export const EDGE_GEOMETRY = Object.freeze({
@@ -19,7 +21,7 @@ export function compute_dock_margins(extend_height, margin_px = DOCK_EDGE_MARGIN
 }
 
 export function should_build_edge_strip(require_pressure, shared_edge) {
-    return !require_pressure && !shared_edge;
+    return !require_pressure || Boolean(shared_edge);
 }
 
 export function pick_cycle_window(wins, focus_win, up) {
@@ -149,6 +151,8 @@ export function build_separator_css(icon_size, is_dark) {
 export function safe_disconnect(obj, sig) {
     if (!obj || !sig) return;
     try {
+        if (typeof obj.is_destroyed === 'function' && obj.is_destroyed()) return;
+        if (obj instanceof GObject.Object && !GObject.signal_handler_is_connected(obj, sig)) return;
         obj.disconnect(sig);
     } catch (_e) {
         /* ignore signal disconnect on already-disposed GObject */

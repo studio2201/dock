@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Drag-and-drop hover-to-raise window controller for Dock dock application icons.
+// Drag-and-drop hover-to-raise window controller for Dock application icons.
 
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
@@ -17,6 +17,7 @@ export class DockDragHoverController {
         this._dwell_id = 0;
         this._hovered_icon = null;
         this._hover_destroy_sig = 0;
+        this._stage_sig = 0;
         this._signals = [];
         this._draggable_sig = [null, 0];
         this._drag_monitor = { dragMotion: (ev) => this._on_drag_motion(ev) };
@@ -34,14 +35,24 @@ export class DockDragHoverController {
                 this._signals.push([Main.overview, Main.overview.connect(sig, cancel)]);
             }
         }
-        this._signals.push([global.stage, global.stage.connect('captured-event', (_s, ev) => {
+    }
+
+    _connect_stage_cancel() {
+        if (this._stage_sig > 0 || !global.stage) return;
+        this._stage_sig = global.stage.connect('captured-event', (_s, ev) => {
             const t = ev.type();
             if (t === Clutter.EventType.BUTTON_RELEASE || t === Clutter.EventType.TOUCH_END ||
                 (t === Clutter.EventType.KEY_PRESS && ev.get_key_symbol() === Clutter.KEY_Escape)) {
-                cancel();
+                this._reset_hover();
             }
             return Clutter.EVENT_PROPAGATE;
-        })]);
+        });
+    }
+
+    _disconnect_stage_cancel() {
+        if (this._stage_sig <= 0) return;
+        safe_disconnect(global.stage, this._stage_sig);
+        this._stage_sig = 0;
     }
 
     _clear_draggable() {
@@ -69,7 +80,7 @@ export class DockDragHoverController {
     }
 
     _on_drag_motion(drag_event) {
-        if (!this.dock || !this.settings?.drag_hover_raise()) {
+        if (!this.dock || this.dock._destroyed || !this.settings?.drag_hover_raise()) {
             this._reset_hover();
             return DND.DragMotionResult.CONTINUE;
         }
@@ -115,12 +126,14 @@ export class DockDragHoverController {
 
     _reset_hover() {
         this._cancel_timer();
+        this._disconnect_stage_cancel();
         this._clear_hover_icon();
         this._clear_draggable();
     }
 
     _arm_timer(icon) {
         this._cancel_timer();
+        this._connect_stage_cancel();
         this._dwell_id = GLib.timeout_add(GLib.PRIORITY_DEFAULT, DRAG_HOVER_RAISE_MS, () => {
             this._dwell_id = 0;
             this._raise_icon_window(icon);
